@@ -1,0 +1,18 @@
+[project]
+name = "python-template-cdk"
+version = "0.1.0"
+description = "CDK app for python-template"
+requires-python = ">=3.13,<4.0"
+license = { text = "MIT" }
+authors = [ { name = "Jack Harding", email = "jackharding321@gmail.com" } ]
+
+# CDK runtime dependencies
+dependencies = [
+  "aws-cdk-lib>=2.233.0",
+  "constructs>=10.0.0",
+  "python-dotenv>=1.0.0"
+]
+
+[build-system]
+requires = ["uv>=0.7.9", "setuptools>=65.0.0", "wheel"]
+build-backend = "setuptools.build_meta"

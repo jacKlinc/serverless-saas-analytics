@@ -1,0 +1,22 @@
+[project]
+name = "some-lib"
+version = "0.0.1"
+description = "A small library packaged with uv for publishing to GitHub Packages."
+requires-python = ">=3.13,<4.0"
+authors = [ { name = "Jack Harding", email = "jackharding321@gmail.com" } ]
+
+# Runtime dependencies for this library
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+]
+
+[build-system]
+requires = ["uv_build>=0.9.20,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.setuptools]
+packages = ["some_lib"]
+package-dir = { "some_lib" = "src" }

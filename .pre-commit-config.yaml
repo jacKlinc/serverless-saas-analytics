@@ -1,0 +1,15 @@
+# Pre-commit configuration: runs ruff via the uv runner (uvx) if available
+# This defines a local, system-language hook that runs `uvx ruff check`.
+# Note: `language: system` hooks rely on the environment the user/CI runs in.
+# Prefer installing ruff via pre-commit hooks or ensure `uvx` is installed in CI.
+
+repos:
+  - repo: local
+    hooks:
+      - id: uvx-ruff
+        name: uvx ruff
+        entry: uvx ruff check
+        language: system
+        pass_filenames: false
+        stages: [commit, push]
+        files: "\\.py$"
