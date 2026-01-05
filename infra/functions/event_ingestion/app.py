@@ -1,3 +1,5 @@
+import asyncio
+
 # from pydantic import BaseModel, Field
 from dataclasses import dataclass
 
@@ -53,10 +55,14 @@ test_event = {
 }
 
 
-def lambda_handler(event, context):
+async def main(event: dict, context):
     user_event = UserEvent(**event)
     print("Event received:", event)
     return {"statusCode": 200, "body": "Event ingested successfully"}
+
+
+def lambda_handler(event, context):
+    return asyncio.run(main(event, context))
 
 
 if __name__ == "__main__":
