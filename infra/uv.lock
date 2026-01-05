@@ -156,9 +156,9 @@ wheels = [
 ]
 
 [[package]]
-name = "python-production-template-cdk"
+name = "serverless-analytics-cdk"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "aws-cdk-lib" },
     { name = "constructs" },

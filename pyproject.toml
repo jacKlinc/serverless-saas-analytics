@@ -1,7 +1,7 @@
 [project]
-name = "python-template"
+name = "serverless-analytics"
 version = "0.1.0"
-description = "A template for Python projects with CI/CD and AWS CDK deployment."
+description = "A serverless analytics platform built with AWS CDK and Python."
 readme = "README.md"
 requires-python = ">=3.13,<4.0"
 license = "MIT"
