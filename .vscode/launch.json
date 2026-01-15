@@ -2,12 +2,12 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Debug pytest: event_ingestion test",
+      "name": "Debug pytest: current file",
       "type": "debugpy",
       "request": "launch",
       "module": "pytest",
       "args": [
-        "${workspaceFolder}/infra/tests/e2e/functions/event_ingestion/test_app.py",
+        "${file}",
         "-q"
       ],
       "justMyCode": false,
