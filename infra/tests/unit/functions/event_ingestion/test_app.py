@@ -1,3 +1,4 @@
+from unittest.mock import patch, MagicMock
 from infra.functions.event_ingestion.app import lambda_handler
 
 
@@ -11,10 +12,18 @@ def test_lambda_success_valid_event():
         "session_id": "session456",
         "client_type": "web",
     }
-    response = lambda_handler(event, None)
+    
+    with patch("boto3.client") as mock_boto_client:
+        mock_firehose = MagicMock()
+        mock_boto_client.return_value = mock_firehose
+        mock_firehose.put_record.return_value = {"RecordId": "test-record-id"}
+        
+        response = lambda_handler(event, None)
 
-    assert response.get("statusCode") == 200
-    assert "Event ingested successfully" in response.get("body", "")
+        assert response.get("statusCode") == 200
+        assert "Event ingested successfully" in response.get("body", "")
+        # Verify Firehose was called
+        mock_firehose.put_record.assert_called_once()
 
 
 def test_lambda_fail_missing_user_id():
