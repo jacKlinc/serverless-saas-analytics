@@ -3,7 +3,7 @@ import asyncio
 # from pydantic import BaseModel, Field
 from dataclasses import dataclass
 
-
+# TODO change me to enum
 @dataclass
 class EventType:
     """
@@ -41,7 +41,12 @@ class UserEvent:
 
 
 async def main(event: dict, context):
-    user_event = UserEvent(**event)
+    try:
+        user_event = UserEvent(**event)
+    except TypeError as ex:
+        print("Invalid event data:", ex)
+        return {"statusCode": 400, "body": "Invalid event data"}
+
     print("Event received:", event)
     return {"statusCode": 200, "body": "Event ingested successfully"}
 
