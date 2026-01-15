@@ -378,6 +378,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "boto3" },
+    { name = "python-dotenv" },
     { name = "some-lib" },
 ]
 
@@ -392,6 +393,7 @@ dev = [
 requires-dist = [
     { name = "boto3", specifier = ">=1.42.28" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "python-dotenv", specifier = ">=1.0.0" },
     { name = "requests", marker = "extra == 'dev'", specifier = ">=2.32.5" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.14.10" },
     { name = "some-lib", editable = "libs/some_lib" },

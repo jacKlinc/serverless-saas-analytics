@@ -2,7 +2,10 @@ import json
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
 import boto3
+
+load_dotenv()
 
 TEST_EVENT_PATH = Path(__file__).parent / "event.json"
 FUNCTION_NAME = "ApiStack-event_ingestion"
