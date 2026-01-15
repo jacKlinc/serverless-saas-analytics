@@ -1,9 +1,11 @@
 import asyncio
-
-# from pydantic import BaseModel, Field
+import json
 from dataclasses import dataclass
+from json import JSONDecodeError
 
-# TODO change me to enum
+import boto3
+
+
 @dataclass
 class EventType:
     """
@@ -33,7 +35,7 @@ class EventType:
 @dataclass
 class UserEvent:
     user_id: str
-    event_type: EventType
+    event_type: str
     timestamp: str
     properties: dict
     session_id: str
@@ -42,13 +44,28 @@ class UserEvent:
 
 async def main(event: dict, context):
     try:
-        user_event = UserEvent(**event)
-    except TypeError as ex:
-        print("Invalid event data:", ex)
-        return {"statusCode": 400, "body": "Invalid event data"}
+        # Extract body if coming from API Gateway
+        if "body" in event and isinstance(event["body"], str):
+            body = json.loads(event["body"])
+        else:
+            body = event
 
-    print("Event received:", event)
-    return {"statusCode": 200, "body": "Event ingested successfully"}
+        UserEvent(**body)
+    except (TypeError, JSONDecodeError, ValueError) as ex:
+        print("Invalid event data:", ex)
+        return {"statusCode": 400, "body": json.dumps({"error": "Invalid event data"})}
+
+    firehose_client = boto3.client("firehose")
+    firehose_client.put_record(
+        DeliveryStreamName="ApiStack-analytics-data-firehose",
+        Record={"Data": json.dumps(body).encode("utf-8")},
+    )
+
+    print("Event received:", body)
+    return {
+        "statusCode": 200,
+        "body": json.dumps({"message": "Event ingested successfully"}),
+    }
 
 
 def lambda_handler(event, context):
