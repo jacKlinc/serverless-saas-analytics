@@ -1,10 +1,12 @@
 import json
+import os
 from pathlib import Path
 
 import boto3
 
 TEST_EVENT_PATH = Path(__file__).parent / "event.json"
 FUNCTION_NAME = "ApiStack-event_ingestion"
+REGION = os.getenv("AWS_REGION", "eu-west-2")
 
 
 def load_event():
@@ -15,7 +17,7 @@ def load_event():
 def test_app():
     """Invoke the deployed Lambda synchronously and assert expected response."""
     event = load_event()
-    client = boto3.client("lambda")
+    client = boto3.client("lambda", region_name=REGION)
     try:
         resp = client.invoke(
             FunctionName=FUNCTION_NAME,
