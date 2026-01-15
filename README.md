@@ -1,43 +1,34 @@
-# Python Production Template
+# Serverless SaaS Analytics
 
 ## Overview
-This repository serves as a template for Python projects intended for production use. It incorporates best practices for Continuous Integration (CI) and Continuous Deployment (CD) using GitHub Actions, along with a structured approach to testing and code quality.
+A serverless analytics platform for ingesting and processing user events in almost real-time. Built with AWS CDK, Lambda, API Gateway, Kinesis Firehose, and S3.
 
 ## Project Structure
-This is a monorepo managed with `uv` workspaces, containing AWS CDK infrastructure and reusable libraries.
+This is a monorepo managed with `uv` workspaces.
 
 ```
-python-template
-├── .github
-│   └── workflows
-│       ├── deploy-cdk.yml         # Deploy AWS CDK stack on main push
-│       └── pr-integration-and-publish.yml  # Run tests & publish some-lib to GitHub Packages
+serverless-saas-analytics
 ├── infra/                          # AWS CDK infrastructure (workspace member)
-│   ├── app.py
-│   ├── cdk.json
+│   ├── app.py                      # CDK app entry point
+│   ├── cdk.json                    # CDK configuration
 │   ├── pyproject.toml
 │   ├── cdk/
 │   │   ├── __init__.py
-│   │   └── cdk_stack.py
+│   │   └── api_stack.py            # API Gateway, Lambda, Firehose, S3 stack
+│   ├── functions/
+│   │   └── event_ingestion/        # Lambda handler for event validation and ingestion
+│   │       ├── app.py
+│   │       └── __init__.py
 │   └── tests/
-│       └── unit/
-│           └── test_cdk_stack.py
+│       ├── unit/                   # Unit tests (local Lambda invocation)
+│       ├── integration/            # Integration tests (deployed Lambda)
+│       └── e2e/                    # End-to-end tests (API Gateway)
 ├── libs/
-│   └── some_lib/                   
-│       ├── pyproject.toml
-│       ├── README.md
-│       ├── src/                    # src-layout package structure
-│       │   ├── __init__.py
-│       │   └── config.py
+│   └── some_lib/                   # Reusable library
+│       ├── src/
 │       └── tests/
-│           ├── unit/
-│           │   └── test_example.py
-│           └── integration/
-│               └── test_integration_example.py
 ├── pyproject.toml                  # Root workspace configuration
 ├── uv.lock
-├── .gitignore
-├── LICENSE
 └── README.md
 ```
 
@@ -45,85 +36,58 @@ python-template
 
 ### Prerequisites
 - Python 3.13 or higher
-- [uv](https://docs.astral.sh/uv/) for package and workspace management
-- AWS CDK (CLI and Python) for infrastructure deployment
-- Node.js 24+ (for AWS CDK)
+- [uv](https://docs.astral.sh/uv/) for workspace management
+- AWS CDK CLI: `npm install -g aws-cdk`
+- Node.js 24+
+- AWS CLI configured with credentials
 
 ### Installation
-1. Clone the repository:
-   ```
-   git clone https://github.com/yourusername/python-production-template.git
-   cd python-production-template
-   ```
-
-2. Install dependencies using uv (installs all workspace members):
-   ```
-   uv sync --all-extras
-   ```
+```bash
+git clone https://github.com/yourusername/serverless-saas-analytics.git
+cd serverless-saas-analytics
+uv sync --all-extras
+```
 
 ### Running Tests
 
-
-#### Use VS Code Debug
-1. `uv venv`
-2. Change Python interpreter to .venv
-3. `uv sync --extra dev`
-4. Run debug
-
-#### Infra (CDK) Tests
-```
+#### Unit Tests (local Lambda)
+```bash
 cd infra
-uv run pytest tests/unit
+uv run pytest tests/unit -q
 ```
 
-#### Library (some_lib) Tests
-```
-cd libs/some_lib
-uv run pytest tests/unit
-uv run pytest tests/integration
+#### Integration Tests (deployed Lambda)
+```bash
+cd infra
+uv run pytest tests/integration -q
 ```
 
-### Running the CDK Application
-Deploy the stack to AWS:
+#### E2E Tests (deployed API)
+Requires stack deployed to AWS.
+```bash
+cd infra
+AWS_REGION=eu-west-2 uv run pytest tests/e2e -q
 ```
+
+### Deploy to AWS
+```bash
 cd infra
 uv run cdk deploy
 ```
 
-Synth without deploying:
-```
-cd infra
-uv run cdk synth
-```
+See [infra/README.md](infra/README.md) for detailed infrastructure documentation.
 
-### Publishing the Library
-The `some_lib` library is automatically published to GitHub Packages on pull request merges via the `pr-integration-and-publish.yml` workflow. To publish manually from your local environment:
+## Architecture
 
-```
-cd libs/some_lib
-uv publish --repository-url https://pypi.pkg.github.com/YOUR_ORG \
-  --username YOUR_USERNAME \
-  --password YOUR_GITHUB_TOKEN
-```
+**API Gateway** → **Lambda (event_ingestion)** → **Kinesis Firehose** → **S3**
 
-## CI/CD Workflows
-
-### `pr-integration-and-publish.yml`
-Runs on pull requests to `main`:
-1. **Integration Tests**: Runs unit and integration tests for `libs/some_lib`
-2. **Publish Package**: On success, publishes `some_lib` to GitHub Packages
-
-### `deploy-cdk.yml`
-Runs on push to `main`:
-1. **Synth CDK Stack**: Validates the CDK infrastructure
-2. **Deploy**: Deploys the AWS CDK stack with the latest infrastructure definition
-
-Requires AWS credentials configured as repository secrets:
-- `AWS_ACCESS_KEY_ID`
-- `AWS_SECRET_ACCESS_KEY`
+1. Client sends event to API Gateway `/events` endpoint
+2. Lambda validates event schema and structure
+3. Firehose buffers and compresses events
+4. S3 receives compressed JSON events in GZIP format
 
 ## Contributing
-Contributions are welcome! Please open an issue or submit a pull request for any enhancements or bug fixes.
+Contributions are welcome! Please open an issue or submit a pull request.
 
 ## License
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
