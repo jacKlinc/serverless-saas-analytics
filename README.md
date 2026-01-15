@@ -63,6 +63,13 @@ python-template
 
 ### Running Tests
 
+
+#### Use VS Code Debug
+1. `uv venv`
+2. Change Python interpreter to .venv
+3. `uv sync --extra dev`
+4. Run debug
+
 #### Infra (CDK) Tests
 ```
 cd infra

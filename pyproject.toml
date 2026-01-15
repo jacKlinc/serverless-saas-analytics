@@ -8,7 +8,10 @@ license = "MIT"
 authors = [ { name = "Jack Harding", email = "jackharding321@gmail.com" } ]
 
 # Runtime dependencies for production (keep empty here; add packages as needed)
-dependencies = ["some-lib>=0.0.1"]
+dependencies = [
+    "boto3>=1.42.28",
+    "some-lib>=0.0.1",
+]
 
 [tool.uv.sources]
 some-lib = { workspace = true }

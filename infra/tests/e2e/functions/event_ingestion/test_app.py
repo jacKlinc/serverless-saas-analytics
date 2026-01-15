@@ -4,7 +4,7 @@ from pathlib import Path
 import boto3
 
 TEST_EVENT_PATH = Path(__file__).parent / "event.json"
-FUNCTION_NAME = "event_ingestion_lambda"
+FUNCTION_NAME = "ApiStack-event_ingestion"
 
 
 def load_event():
