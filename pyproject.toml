@@ -1,14 +1,18 @@
 [project]
-name = "python-template"
+name = "serverless-analytics"
 version = "0.1.0"
-description = "A template for Python projects with CI/CD and AWS CDK deployment."
+description = "A serverless analytics platform built with AWS CDK and Python."
 readme = "README.md"
 requires-python = ">=3.13,<4.0"
 license = "MIT"
 authors = [ { name = "Jack Harding", email = "jackharding321@gmail.com" } ]
 
 # Runtime dependencies for production (keep empty here; add packages as needed)
-dependencies = ["some-lib>=0.0.1"]
+dependencies = [
+    "boto3>=1.42.28",
+    "some-lib>=0.0.1",
+    "python-dotenv>=1.0.0",
+]
 
 [tool.uv.sources]
 some-lib = { workspace = true }
@@ -18,7 +22,8 @@ some-lib = { workspace = true }
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0",
-    "ruff>=0.14.10" # replace with a concrete version if you want stricter pinning
+    "ruff>=0.14.10",
+    "requests>=2.32.5",
 ]
 
 [build-system]
