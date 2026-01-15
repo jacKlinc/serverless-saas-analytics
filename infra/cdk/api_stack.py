@@ -17,9 +17,9 @@ class ApiStack(Stack):
         event_ingestion_dir = str(FUNCTIONS_DIR / "event_ingestion")
         _lambda.Function(
             self,
-            "EventIngestionFunction",
+            "EventIngestion",
             runtime=_lambda.Runtime.PYTHON_3_13,
             handler="app.lambda_handler",
             code=_lambda.Code.from_asset(event_ingestion_dir),
-            function_name="event_ingestion_lambda",
+            function_name=f"{self.stack_name}-event_ingestion",
         )
