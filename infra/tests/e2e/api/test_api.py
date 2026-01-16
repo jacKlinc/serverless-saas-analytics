@@ -1,37 +1,17 @@
 import os
 
-import boto3
+
+from dotenv import load_dotenv
 import requests
 import pytest
 
-
-def get_api_endpoint():
-    """Retrieve API Gateway endpoint from CloudFormation stack outputs."""
-    stack_name = os.getenv("CDK_STACK_NAME", "ApiStack")
-    region = os.getenv("AWS_REGION", "eu-west-2")
-
-    cfn_client = boto3.client("cloudformation", region_name=region)
-    try:
-        response = cfn_client.describe_stacks(StackName=stack_name)
-        stack = response["Stacks"][0]
-        outputs = {o["OutputKey"]: o["OutputValue"] for o in stack.get("Outputs", [])}
-
-        api_endpoint = outputs.get("AnalyticsApiEndpoint")
-        if not api_endpoint:
-            pytest.skip(
-                f"Stack '{stack_name}' not deployed or missing AnalyticsApiEndpoint output"
-            )
-
-        return api_endpoint
-    except cfn_client.exceptions.ClientError as e:
-        pytest.skip(f"Stack '{stack_name}' not found: {e}")
-        return
+load_dotenv()
 
 
 @pytest.fixture
 def api_endpoint():
     """Fixture to provide the API endpoint URL."""
-    return os.getenv("API_ENDPOINT") or get_api_endpoint()
+    return os.getenv("API_ENDPOINT")
 
 
 @pytest.fixture

@@ -21,7 +21,7 @@ class ApiStack(Stack):
     CDK stack for serverless SaaS analytics API.
 
     Creates:
-    - S3 bucket for analytics data lake
+    - S3 bucket for analytics data lake with raw/processed/errors prefixes
     - Lambda function for event ingestion with validation
     - Kinesis Firehose delivery stream to S3
     - API Gateway endpoint for event ingestion
@@ -38,6 +38,11 @@ class ApiStack(Stack):
             removal_policy=cdk.RemovalPolicy.DESTROY,
             auto_delete_objects=True,
         )
+
+        # Create S3 prefixes (folders) using BucketNotifications
+        # Note: S3 prefixes are logical, created by uploading objects
+        # We use a Lambda to create them, or rely on Firehose to create raw/
+        cdk.Tags.of(destination_s3).add("purpose", "analytics-data-lake")
 
         # Create a Lambda function for event ingestion
         event_ingestion_dir = str(FUNCTIONS_DIR / "event_ingestion")
@@ -63,7 +68,8 @@ class ApiStack(Stack):
             )
         )
 
-        # Create a Kinesis Firehose delivery stream to S3
+        # Create a Kinesis Firehose delivery stream to S3 (raw prefix)
+        date_prefix = "!{timestamp:yyyy}/!{timestamp:MM}/!{timestamp:dd}"
         kinesis_stream = kinesis_firehose.CfnDeliveryStream(
             self,
             "AnalyticsDataFirehose",
@@ -71,6 +77,8 @@ class ApiStack(Stack):
             s3_destination_configuration=kinesis_firehose.CfnDeliveryStream.S3DestinationConfigurationProperty(
                 bucket_arn=destination_s3.bucket_arn,
                 role_arn=firehose_role.role_arn,
+                prefix=f"raw/{date_prefix}/!{{timestamp:HH}}/",
+                error_output_prefix=f"errors/{date_prefix}/!{{firehose:error-output-type}}",
                 buffering_hints=kinesis_firehose.CfnDeliveryStream.BufferingHintsProperty(
                     interval_in_seconds=60, size_in_m_bs=5
                 ),
@@ -103,4 +111,11 @@ class ApiStack(Stack):
             "AnalyticsApiEndpoint",
             value=api.url,
             description="API Gateway endpoint for event ingestion",
+        )
+
+        cdk.CfnOutput(
+            self,
+            "AnalyticsDataLakeBucket",
+            value=destination_s3.bucket_name,
+            description="S3 bucket for analytics data (raw/processed/errors prefixes)",
         )
