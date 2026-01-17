@@ -5,6 +5,7 @@ import pytest
 
 
 TEST_EVENTS_PATH = Path(__file__).parent / "events.json"
+# TODO move these to conftest
 STACK_NAME = "ApiStack"
 DATA_PROCESSOR_FUNCTION_NAME = f"{STACK_NAME}-data_processor"
 S3_BUCKET_NAME = f"{STACK_NAME.lower()}-analytics-data-lake"
