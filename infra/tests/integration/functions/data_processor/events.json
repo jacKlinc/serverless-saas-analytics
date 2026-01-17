@@ -1,0 +1,23 @@
+[
+  {
+    "user_id": "user-integration-001",
+    "event_type": "page_view",
+    "timestamp": "2026-01-16T10:30:00Z",
+    "properties": {
+      "page": "/dashboard",
+      "referrer": "/home"
+    },
+    "session_id": "session-integration-001",
+    "client_type": "web"
+  },
+  {
+    "user_id": "user-integration-002",
+    "event_type": "signup",
+    "timestamp": "2026-01-16T10:35:00Z",
+    "properties": {
+      "plan": "premium"
+    },
+    "session_id": "session-integration-002",
+    "client_type": "mobile"
+  }
+]
