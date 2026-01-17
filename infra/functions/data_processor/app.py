@@ -1,4 +1,5 @@
 import asyncio
+import gzip
 import json
 import logging
 from datetime import datetime
@@ -19,9 +20,13 @@ def parse_s3_event(event: dict) -> tuple[str, str]:
 
 
 def read_raw_data(s3_client, bucket: str, key: str) -> list[dict]:
-    """Read compressed raw events from S3."""
+    """Read gzip-compressed raw events from S3."""
     response = s3_client.get_object(Bucket=bucket, Key=key)
-    body = response["Body"].read().decode("utf-8")
+
+    # Decompress gzip data
+    compressed_body = response["Body"].read()
+    body = gzip.decompress(compressed_body).decode("utf-8")
+
     # Events are newline-delimited JSON (NDJSON)
     return [json.loads(line) for line in body.strip().split("\n") if line]
 
@@ -42,11 +47,11 @@ def transform_event(event: dict) -> dict:
 
 
 def write_processed_data(s3_client, bucket: str, key: str, events: list[dict]) -> None:
-    """Write processed events to S3 processed/ prefix."""
+    """Write processed events to S3 processed/ prefix (uncompressed for querying)."""
     # Convert raw/ key to processed/ key
     processed_key = key.replace("raw/", "processed/").replace(".gz", "")
 
-    # Write NDJSON format
+    # Write NDJSON format (uncompressed for easy querying)
     body = "\n".join(json.dumps(e) for e in events if e is not None)
 
     s3_client.put_object(

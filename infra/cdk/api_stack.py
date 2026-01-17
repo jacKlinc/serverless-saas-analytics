@@ -8,6 +8,7 @@ from aws_cdk import (
     aws_iam as iam,
     aws_kinesisfirehose as kinesis_firehose,
     aws_apigateway as apigateway,
+    aws_s3_notifications as s3_notifications,
 )
 from constructs import Construct
 
@@ -23,6 +24,7 @@ class ApiStack(Stack):
     Creates:
     - S3 bucket for analytics data lake with raw/processed/errors prefixes
     - Lambda function for event ingestion with validation
+    - Lambda function for data processing (raw → processed)
     - Kinesis Firehose delivery stream to S3
     - API Gateway endpoint for event ingestion
     """
@@ -54,6 +56,22 @@ class ApiStack(Stack):
             code=_lambda.Code.from_asset(event_ingestion_dir),
             function_name=f"{self.stack_name}-event_ingestion",
         )
+
+        # Create a Lambda function for data processing
+        data_processor_dir = str(FUNCTIONS_DIR / "data_processor")
+        data_processor_function = _lambda.Function(
+            self,
+            "DataProcessor",
+            runtime=_lambda.Runtime.PYTHON_3_13,
+            handler="app.lambda_handler",
+            code=_lambda.Code.from_asset(data_processor_dir),
+            function_name=f"{self.stack_name}-data_processor",
+            timeout=cdk.Duration.minutes(5),
+            memory_size=512,
+        )
+
+        # Grant data processor read/write access to S3
+        destination_s3.grant_read_write(data_processor_function)
 
         # Create an IAM role for Firehose to write to S3
         firehose_role = iam.Role(
@@ -91,6 +109,13 @@ class ApiStack(Stack):
             iam.PolicyStatement(
                 actions=["firehose:PutRecord"], resources=[kinesis_stream.attr_arn]
             )
+        )
+
+        # Trigger data processor when Firehose writes to raw/ prefix
+        destination_s3.add_event_notification(
+            s3.EventType.OBJECT_CREATED,
+            s3_notifications.LambdaDestination(data_processor_function),
+            s3.NotificationKeyFilter(prefix="raw/"),
         )
 
         # Create API endpoint
