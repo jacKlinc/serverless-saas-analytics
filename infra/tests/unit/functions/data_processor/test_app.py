@@ -15,50 +15,58 @@ from infra.functions.data_processor.app import (
 @pytest.fixture
 def mock_s3_compressed():
     """Create a mock S3 client factory that returns gzip-compressed NDJSON data."""
+
     def _create_mock(raw_events):
         """Create mock S3 with compressed data from raw_events list."""
         mock_s3 = MagicMock()
         ndjson_data = "\n".join(json.dumps(e) for e in raw_events)
         compressed_data = gzip.compress(ndjson_data.encode("utf-8"))
-        mock_s3.get_object.return_value = {"Body": MagicMock(read=lambda: compressed_data)}
+        mock_s3.get_object.return_value = {
+            "Body": MagicMock(read=lambda: compressed_data)
+        }
         return mock_s3
+
     return _create_mock
 
 
-def test_transform_event_valid():
-    """Test event transformation with valid data."""
-    event = {
-        "user_id": "user123",
-        "event_type": "page_view",
-        "timestamp": "2026-01-15T10:30:00Z",
-        "properties": {"page": "/home"},
-        "session_id": "sess456",
-        "client_type": "web",
-    }
-
+@pytest.mark.parametrize(
+    "event,expected_event_type,expected_properties",
+    [
+        (
+            {
+                "user_id": "user123",
+                "event_type": "page_view",
+                "timestamp": "2026-01-15T10:30:00Z",
+                "properties": {"page": "/home"},
+                "session_id": "sess456",
+                "client_type": "web",
+            },
+            "page_view",
+            {"page": "/home"},
+        ),
+        (
+            {
+                "user_id": "user123",
+                "event_type": "signup",
+                "timestamp": "2026-01-15T10:30:00Z",
+                "session_id": "sess456",
+                "client_type": "web",
+            },
+            "signup",
+            {},
+        ),
+    ],
+)
+def test_transform_event(event, expected_event_type, expected_properties):
+    """Test event transformation with various event structures."""
     result = transform_event(event)
 
     assert result["user_id"] == "user123"
-    assert result["event_type"] == "page_view"
+    assert result["event_type"] == expected_event_type
     assert result["timestamp"] == "2026-01-15T10:30:00Z"
     assert "processed_at" in result
     assert result["processing_version"] == "1.0"
-
-
-def test_transform_event_missing_properties():
-    """Test event transformation handles missing optional properties."""
-    event = {
-        "user_id": "user123",
-        "event_type": "signup",
-        "timestamp": "2026-01-15T10:30:00Z",
-        "session_id": "sess456",
-        "client_type": "web",
-    }
-
-    result = transform_event(event)
-
-    assert result["user_id"] == "user123"
-    assert result["properties"] == {}  # Should be empty dict, not missing
+    assert result["properties"] == expected_properties
 
 
 def test_parse_s3_event():
