@@ -2,12 +2,27 @@ import gzip
 import json
 from unittest.mock import patch, MagicMock
 
+import pytest
+
 from infra.functions.data_processor.app import (
     transform_event,
     parse_s3_event,
     read_raw_data,
     write_processed_data,
 )
+
+
+@pytest.fixture
+def mock_s3_compressed():
+    """Create a mock S3 client factory that returns gzip-compressed NDJSON data."""
+    def _create_mock(raw_events):
+        """Create mock S3 with compressed data from raw_events list."""
+        mock_s3 = MagicMock()
+        ndjson_data = "\n".join(json.dumps(e) for e in raw_events)
+        compressed_data = gzip.compress(ndjson_data.encode("utf-8"))
+        mock_s3.get_object.return_value = {"Body": MagicMock(read=lambda: compressed_data)}
+        return mock_s3
+    return _create_mock
 
 
 def test_transform_event_valid():
@@ -65,10 +80,8 @@ def test_parse_s3_event():
     assert key == "raw/2026/01/15/hour=10/data.gz"
 
 
-def test_read_raw_data():
+def test_read_raw_data(mock_s3_compressed):
     """Test reading raw data from S3."""
-    mock_s3 = MagicMock()
-
     raw_events = [
         {
             "user_id": "user1",
@@ -79,10 +92,7 @@ def test_read_raw_data():
             "client_type": "web",
         }
     ]
-    ndjson_data = "\n".join(json.dumps(e) for e in raw_events)
-    compressed_data = gzip.compress(ndjson_data.encode("utf-8"))
-
-    mock_s3.get_object.return_value = {"Body": MagicMock(read=lambda: compressed_data)}
+    mock_s3 = mock_s3_compressed(raw_events)
 
     result = read_raw_data(mock_s3, "test-bucket", "raw/data.gz")
 
@@ -114,13 +124,9 @@ def test_write_processed_data():
 
 
 @patch("infra.functions.data_processor.app.boto3.client")
-def test_lambda_handler_success(mock_boto_client):
+def test_lambda_handler_success(mock_boto_client, mock_s3_compressed):
     """Test lambda_handler processes events successfully."""
     from infra.functions.data_processor.app import lambda_handler
-
-    # Mock S3 client
-    mock_s3 = MagicMock()
-    mock_boto_client.return_value = mock_s3
 
     # Mock reading from S3 (compressed with gzip)
     raw_events = [
@@ -133,10 +139,8 @@ def test_lambda_handler_success(mock_boto_client):
             "client_type": "web",
         }
     ]
-    ndjson_data = "\n".join(json.dumps(e) for e in raw_events)
-    compressed_data = gzip.compress(ndjson_data.encode("utf-8"))
-
-    mock_s3.get_object.return_value = {"Body": MagicMock(read=lambda: compressed_data)}
+    mock_s3 = mock_s3_compressed(raw_events)
+    mock_boto_client.return_value = mock_s3
 
     # Create S3 event
     s3_event = {
@@ -162,16 +166,12 @@ def test_lambda_handler_success(mock_boto_client):
 
 
 @patch("infra.functions.data_processor.app.boto3.client")
-def test_lambda_handler_empty_data(mock_boto_client):
+def test_lambda_handler_empty_data(mock_boto_client, mock_s3_compressed):
     """Test lambda_handler with no events."""
     from infra.functions.data_processor.app import lambda_handler
 
-    mock_s3 = MagicMock()
+    mock_s3 = mock_s3_compressed([])  # Empty list creates empty NDJSON
     mock_boto_client.return_value = mock_s3
-
-    # Mock empty data (compressed)
-    compressed_data = gzip.compress("".encode("utf-8"))
-    mock_s3.get_object.return_value = {"Body": MagicMock(read=lambda: compressed_data)}
 
     s3_event = {
         "Records": [
