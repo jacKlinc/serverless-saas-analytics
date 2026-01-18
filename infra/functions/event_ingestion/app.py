@@ -1,9 +1,13 @@
 import asyncio
 import json
+import logging
 from dataclasses import dataclass
 from json import JSONDecodeError
 
 import boto3
+
+logger = logging.getLogger()
+logger.setLevel(logging.INFO)
 
 
 @dataclass
@@ -43,6 +47,9 @@ class UserEvent:
 
 
 async def main(event: dict, context):
+    """Lambda function to ingest analytics events via API Gateway and send to Kinesis Firehose."""
+    logger.info("Received event: %s", json.dumps(event))
+    
     try:
         # Extract body if coming from API Gateway
         if "body" in event and isinstance(event["body"], str):
@@ -50,9 +57,11 @@ async def main(event: dict, context):
         else:
             body = event
 
+        logger.info("Parsed event body: %s", json.dumps(body))
         UserEvent(**body)
+        logger.info("Event validation passed")
     except (TypeError, JSONDecodeError, ValueError) as ex:
-        print("Invalid event data:", ex)
+        logger.error("Invalid event data: %s", str(ex))
         return {"statusCode": 400, "body": json.dumps({"error": "Invalid event data"})}
 
     firehose_client = boto3.client("firehose")
@@ -61,7 +70,7 @@ async def main(event: dict, context):
         Record={"Data": json.dumps(body).encode("utf-8")},
     )
 
-    print("Event received:", body)
+    logger.info("Event sent to Firehose: %s", json.dumps(body))
     return {
         "statusCode": 200,
         "body": json.dumps({"message": "Event ingested successfully"}),
