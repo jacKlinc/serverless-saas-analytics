@@ -8,6 +8,7 @@ from aws_cdk import (
     aws_iam as iam,
     aws_kinesisfirehose as kinesis_firehose,
     aws_apigateway as apigateway,
+    aws_s3_notifications as s3_notifications,
 )
 from constructs import Construct
 
@@ -21,8 +22,9 @@ class ApiStack(Stack):
     CDK stack for serverless SaaS analytics API.
 
     Creates:
-    - S3 bucket for analytics data lake
+    - S3 bucket for analytics data lake with raw/processed/errors prefixes
     - Lambda function for event ingestion with validation
+    - Lambda function for data processing (raw → processed)
     - Kinesis Firehose delivery stream to S3
     - API Gateway endpoint for event ingestion
     """
@@ -39,6 +41,11 @@ class ApiStack(Stack):
             auto_delete_objects=True,
         )
 
+        # Create S3 prefixes (folders) using BucketNotifications
+        # Note: S3 prefixes are logical, created by uploading objects
+        # We use a Lambda to create them, or rely on Firehose to create raw/
+        cdk.Tags.of(destination_s3).add("purpose", "analytics-data-lake")
+
         # Create a Lambda function for event ingestion
         event_ingestion_dir = str(FUNCTIONS_DIR / "event_ingestion")
         event_ingestion_function = _lambda.Function(
@@ -49,6 +56,22 @@ class ApiStack(Stack):
             code=_lambda.Code.from_asset(event_ingestion_dir),
             function_name=f"{self.stack_name}-event_ingestion",
         )
+
+        # Create a Lambda function for data processing
+        data_processor_dir = str(FUNCTIONS_DIR / "data_processor")
+        data_processor_function = _lambda.Function(
+            self,
+            "DataProcessor",
+            runtime=_lambda.Runtime.PYTHON_3_13,
+            handler="app.lambda_handler",
+            code=_lambda.Code.from_asset(data_processor_dir),
+            function_name=f"{self.stack_name}-data_processor",
+            timeout=cdk.Duration.minutes(5),
+            memory_size=512,
+        )
+
+        # Grant data processor read/write access to S3
+        destination_s3.grant_read_write(data_processor_function)
 
         # Create an IAM role for Firehose to write to S3
         firehose_role = iam.Role(
@@ -63,7 +86,8 @@ class ApiStack(Stack):
             )
         )
 
-        # Create a Kinesis Firehose delivery stream to S3
+        # Create a Kinesis Firehose delivery stream to S3 (raw prefix)
+        date_prefix = "!{timestamp:yyyy}/!{timestamp:MM}/!{timestamp:dd}"
         kinesis_stream = kinesis_firehose.CfnDeliveryStream(
             self,
             "AnalyticsDataFirehose",
@@ -71,6 +95,8 @@ class ApiStack(Stack):
             s3_destination_configuration=kinesis_firehose.CfnDeliveryStream.S3DestinationConfigurationProperty(
                 bucket_arn=destination_s3.bucket_arn,
                 role_arn=firehose_role.role_arn,
+                prefix=f"raw/{date_prefix}/!{{timestamp:HH}}/",
+                error_output_prefix=f"errors/{date_prefix}/!{{firehose:error-output-type}}",
                 buffering_hints=kinesis_firehose.CfnDeliveryStream.BufferingHintsProperty(
                     interval_in_seconds=60, size_in_m_bs=5
                 ),
@@ -83,6 +109,13 @@ class ApiStack(Stack):
             iam.PolicyStatement(
                 actions=["firehose:PutRecord"], resources=[kinesis_stream.attr_arn]
             )
+        )
+
+        # Trigger data processor when Firehose writes to raw/ prefix
+        destination_s3.add_event_notification(
+            s3.EventType.OBJECT_CREATED,
+            s3_notifications.LambdaDestination(data_processor_function),
+            s3.NotificationKeyFilter(prefix="raw/"),
         )
 
         # Create API endpoint
@@ -103,4 +136,11 @@ class ApiStack(Stack):
             "AnalyticsApiEndpoint",
             value=api.url,
             description="API Gateway endpoint for event ingestion",
+        )
+
+        cdk.CfnOutput(
+            self,
+            "AnalyticsDataLakeBucket",
+            value=destination_s3.bucket_name,
+            description="S3 bucket for analytics data (raw/processed/errors prefixes)",
         )
