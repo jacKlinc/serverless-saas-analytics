@@ -32,6 +32,16 @@ class ApiStack(Stack):
     def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
+        # Create access logging bucket
+        access_logs_bucket = s3.Bucket(
+            self,
+            "AnalyticsAccessLogsBucket",
+            bucket_name=f"{self.stack_name.lower()}-access-logs",
+            removal_policy=cdk.RemovalPolicy.DESTROY,
+            auto_delete_objects=True,
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+        )
+
         # Create an S3 bucket to store ingested analytics data
         destination_s3 = s3.Bucket(
             self,
@@ -39,11 +49,35 @@ class ApiStack(Stack):
             bucket_name=f"{self.stack_name.lower()}-analytics-data-lake",
             removal_policy=cdk.RemovalPolicy.DESTROY,
             auto_delete_objects=True,
+            encryption=s3.BucketEncryption.S3_MANAGED,
+            versioned=False,
+            block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
+            server_access_logs_prefix="access-logs/",
+            server_access_logs_bucket=access_logs_bucket,
         )
 
-        # Create S3 prefixes (folders) using BucketNotifications
-        # Note: S3 prefixes are logical, created by uploading objects
-        # We use a Lambda to create them, or rely on Firehose to create raw/
+        # Add lifecycle policies
+        destination_s3.add_lifecycle_rule(
+            prefix="raw/",
+            transitions=[
+                s3.Transition(
+                    storage_class=s3.StorageClass.GLACIER,
+                    transition_after=cdk.Duration.days(90),
+                )
+            ],
+            expiration=cdk.Duration.days(365),  # Delete after 1 year
+        )
+
+        destination_s3.add_lifecycle_rule(
+            prefix="processed/",
+            expiration=cdk.Duration.days(730),  # Delete after 2 years
+        )
+
+        destination_s3.add_lifecycle_rule(
+            prefix="errors/",
+            expiration=cdk.Duration.days(30),  # Delete after 30 days
+        )
+
         cdk.Tags.of(destination_s3).add("purpose", "analytics-data-lake")
 
         # Create a Lambda function for event ingestion
@@ -143,4 +177,11 @@ class ApiStack(Stack):
             "AnalyticsDataLakeBucket",
             value=destination_s3.bucket_name,
             description="S3 bucket for analytics data (raw/processed/errors prefixes)",
+        )
+
+        cdk.CfnOutput(
+            self,
+            "AccessLogsBucket",
+            value=access_logs_bucket.bucket_name,
+            description="S3 bucket for access logs audit trail",
         )
