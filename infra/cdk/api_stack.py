@@ -258,3 +258,7 @@ class ApiStack(Stack):
             value="analytics_db",
             description="Glue database for analytics data",
         )
+
+        # Store for cross-stack references
+        self.data_lake_bucket_name = destination_s3.bucket_name
+        self.glue_database_name = "analytics_db"
