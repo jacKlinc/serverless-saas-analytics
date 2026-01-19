@@ -6,12 +6,34 @@ from typing import Dict, Any
 
 import boto3
 
+
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
-ATHENA_DATABASE = os.environ["ATHENA_DATABASE"]
-ATHENA_RESULTS_BUCKET = os.environ["ATHENA_RESULTS_BUCKET"]
-DATA_LAKE_BUCKET = os.environ["DATA_LAKE_BUCKET"]
+ATHENA_DATABASE = os.environ.get("ATHENA_DATABASE")
+ATHENA_RESULTS_BUCKET = os.environ.get("ATHENA_RESULTS_BUCKET")
+DATA_LAKE_BUCKET = os.environ.get("DATA_LAKE_BUCKET")
+
+
+def parse_athena_results(results: Dict):
+    """Parse Athena query results into a structured format."""
+    rows = results["ResultSet"]["Rows"]
+    if len(rows) == 0:
+        return {"columns": [], "data": []}
+
+    # Extract column names from first row
+    columns = [col["VarCharValue"] for col in rows[0]["Data"]]
+
+    # Extract data rows
+    data = []
+    for row in rows[1:]:  # Skip header row
+        row_data = {
+            columns[i]: col.get("VarCharValue", None)
+            for i, col in enumerate(row["Data"])
+        }
+        data.append(row_data)
+
+    return {"columns": columns, "data": data}
 
 
 async def execute_query(query: str) -> Dict[str, Any]:
@@ -52,23 +74,7 @@ async def execute_query(query: str) -> Dict[str, Any]:
     # Get query results
     results = athena.get_query_results(QueryExecutionId=query_execution_id)
 
-    # Parse results
-    rows = results["ResultSet"]["Rows"]
-    if len(rows) == 0:
-        return {"columns": [], "data": []}
-
-    # Extract column names from first row
-    columns = [col["VarCharValue"] for col in rows[0]["Data"]]
-
-    # Extract data rows
-    data = []
-    for row in rows[1:]:  # Skip header row
-        row_data = {}
-        for i, col in enumerate(row["Data"]):
-            row_data[columns[i]] = col.get("VarCharValue", None)
-        data.append(row_data)
-
-    return {"columns": columns, "data": data}
+    return parse_athena_results(results)
 
 
 async def main(event: dict, _):
