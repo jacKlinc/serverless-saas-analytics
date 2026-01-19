@@ -193,6 +193,26 @@ class ApiStack(Stack):
             )
         )
 
+        # Add policy for Glue crawler to access Glue database and tables
+        glue_crawler_role.add_to_policy(
+            iam.PolicyStatement(
+                actions=[
+                    "glue:GetDatabase",
+                    "glue:GetTable",
+                    "glue:CreateTable",
+                    "glue:UpdateTable",
+                    "glue:CreatePartition",
+                    "glue:UpdatePartition",
+                    "glue:BatchCreatePartition",
+                ],
+                resources=[
+                    f"arn:aws:glue:{self.region}:{self.account}:catalog",
+                    f"arn:aws:glue:{self.region}:{self.account}:database/analytics_db",
+                    f"arn:aws:glue:{self.region}:{self.account}:table/analytics_db/*",
+                ],
+            )
+        )
+
         # Create Glue Crawler
         glue.CfnCrawler(
             self,

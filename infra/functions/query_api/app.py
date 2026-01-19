@@ -9,9 +9,6 @@ import boto3
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
-athena = boto3.client("athena")
-s3 = boto3.client("s3")
-
 ATHENA_DATABASE = os.environ["ATHENA_DATABASE"]
 ATHENA_RESULTS_BUCKET = os.environ["ATHENA_RESULTS_BUCKET"]
 DATA_LAKE_BUCKET = os.environ["DATA_LAKE_BUCKET"]
@@ -20,6 +17,9 @@ DATA_LAKE_BUCKET = os.environ["DATA_LAKE_BUCKET"]
 async def execute_query(query: str) -> Dict[str, Any]:
     """Execute an Athena query and return results."""
     logger.info("Executing query: %s", query)
+
+    # Initialize Athena client
+    athena = boto3.client("athena")
 
     # Start query execution
     response = athena.start_query_execution(
