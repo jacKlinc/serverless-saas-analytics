@@ -36,6 +36,15 @@ Creates:
   - Lambda execution role (read code, write to Firehose, logs)
   - Firehose role (write to S3)
 
+#### Crawler
+
+- The crawler is on a schedule for every 6 hours which makes things hard to test
+- Below are queries for starting and checking if the crawler ran
+```bash
+aws glue start-crawler --name analytics-events-crawler --region eu-west-2
+aws glue get-crawler --name analytics-events-crawler --region eu-west-2
+``
+
 ## Event Schema
 
 **POST** `/events`
