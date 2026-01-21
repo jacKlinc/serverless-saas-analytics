@@ -7,6 +7,7 @@ from aws_cdk import (
     aws_lambda as _lambda,
     aws_apigateway as apigateway,
     aws_iam as iam,
+    aws_athena as athena,
 )
 from constructs import Construct
 
@@ -102,6 +103,38 @@ class QueryStack(Stack):
             "AthenaResultsBucket",
             value=query_results_bucket.bucket_name,
             description="S3 bucket for Athena query results",
+        )
+
+        # Create Athena Workgroup for Metabase queries
+        athena_workgroup = athena.CfnWorkGroup(
+            self,
+            "MetabaseWorkgroup",
+            name=f"{self.stack_name}-metabase-workgroup",
+            work_group_configuration=athena.CfnWorkGroup.WorkGroupConfigurationProperty(
+                result_configuration=athena.CfnWorkGroup.ResultConfigurationProperty(
+                    output_location=f"s3://{query_results_bucket.bucket_name}/metabase/",
+                    encryption_configuration=athena.CfnWorkGroup.EncryptionConfigurationProperty(
+                        encryption_option="SSE_S3"
+                    ),
+                ),
+                enforce_work_group_configuration=True,
+                publish_cloud_watch_metrics_enabled=True,
+            ),
+            description="Athena workgroup for Metabase analytics",
+        )
+
+        cdk.CfnOutput(
+            self,
+            "AthenaWorkgroup",
+            value=athena_workgroup.name,
+            description="Athena workgroup for Metabase",
+        )
+
+        cdk.CfnOutput(
+            self,
+            "AthenaDatabase",
+            value="analytics_db",
+            description="Glue database name",
         )
 
         # Store for frontend access

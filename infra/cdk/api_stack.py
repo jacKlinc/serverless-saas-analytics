@@ -204,6 +204,7 @@ class ApiStack(Stack):
                     "glue:CreatePartition",
                     "glue:UpdatePartition",
                     "glue:BatchCreatePartition",
+                    "glue:BatchGetPartition",
                 ],
                 resources=[
                     f"arn:aws:glue:{self.region}:{self.account}:catalog",
