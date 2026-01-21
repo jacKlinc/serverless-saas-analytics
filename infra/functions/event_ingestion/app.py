@@ -66,7 +66,7 @@ async def main(event: dict, context):
 
     firehose_client = boto3.client("firehose")
     firehose_client.put_record(
-        DeliveryStreamName="ApiStack-analytics-data-firehose",
+        DeliveryStreamName="IngestionStack-analytics-data-firehose",
         Record={"Data": json.dumps(body).encode("utf-8")},
     )
 
