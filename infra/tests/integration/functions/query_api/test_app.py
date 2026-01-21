@@ -1,7 +1,5 @@
 import json
 
-import pytest
-
 
 # TODO: Move to conftest
 STACK_NAME = "QueryStack"
