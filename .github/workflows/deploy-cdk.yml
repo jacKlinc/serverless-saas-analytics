@@ -40,10 +40,10 @@ jobs:
           cd infra
           npm i -g aws-cdk
           uv sync
-          uv run cdk synth
+          uv run cdk synth --all
 
       - name: Deploy CDK stack
         run: |
           cd infra
           uv sync
-          uv run cdk deploy --require-approval never
+          uv run cdk deploy --require-approval never --all

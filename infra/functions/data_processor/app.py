@@ -32,18 +32,24 @@ def read_raw_data(s3_client, bucket: str, key: str) -> list[dict]:
 
 
 def transform_event(event: dict) -> dict:
-    """Transform raw event to processed format."""
-    return {
+    """Transform raw event to processed format with flattened properties."""
+    transformed = {
         "user_id": event.get("user_id"),
         "event_type": event.get("event_type"),
         "timestamp": event.get("timestamp"),
-        "properties": event.get("properties", {}),
         "session_id": event.get("session_id"),
         "client_type": event.get("client_type"),
         # Add processing metadata
         "processed_at": datetime.now().isoformat() + "Z",
         "processing_version": "1.0",
     }
+
+    # Flatten properties to top-level fields with prop_ prefix
+    properties = event.get("properties", {})
+    for key, value in properties.items():
+        transformed[f"prop_{key}"] = value
+
+    return transformed
 
 
 def write_processed_data(s3_client, bucket: str, key: str, events: list[dict]) -> None:

@@ -36,6 +36,40 @@ Creates:
   - Lambda execution role (read code, write to Firehose, logs)
   - Firehose role (write to S3)
 
+#### Crawler
+
+- The crawler is on a schedule for every 6 hours which makes things hard to test
+- Below are queries for starting and checking if the crawler ran
+```bash
+aws glue start-crawler --name analytics-events-crawler --region eu-west-2
+aws glue get-crawler --name analytics-events-crawler --region eu-west-2
+```
+
+#### Billing
+```bash
+aws ce get-cost-and-usage \
+  --time-period Start=2025-01-01,End=2026-01-19 \
+  --granularity MONTHLY \
+  --metrics "UnblendedCost" \
+  --group-by Type=DIMENSION,Key=SERVICE
+```
+
+### Metabase Stack
+
+Running Metabase sometimes has DNS issues
+```bash
+# Start with Google DNS and host network mode
+docker run -d \
+  --name metabase \
+  -p 3000:3000 \
+  --dns 8.8.8.8 \
+  --dns 8.8.4.4 \
+  -e MB_DB_FILE=/metabase-data/metabase.db \
+  -v ~/metabase-data:/metabase-data \
+  metabase/metabase
+```
+
+
 ## Event Schema
 
 **POST** `/events`

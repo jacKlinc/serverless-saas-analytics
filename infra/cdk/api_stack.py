@@ -9,6 +9,7 @@ from aws_cdk import (
     aws_kinesisfirehose as kinesis_firehose,
     aws_apigateway as apigateway,
     aws_s3_notifications as s3_notifications,
+    aws_glue as glue,
 )
 from constructs import Construct
 
@@ -152,6 +153,92 @@ class ApiStack(Stack):
             s3.NotificationKeyFilter(prefix="raw/"),
         )
 
+        # Create Glue Database
+        glue.CfnDatabase(
+            self,
+            "AnalyticsDatabase",
+            catalog_id=self.account,
+            database_input=glue.CfnDatabase.DatabaseInputProperty(
+                name="analytics_db", description="Database for analytics events"
+            ),
+        )
+
+        # Create IAM role for Glue Crawler
+        glue_crawler_role = iam.Role(
+            self,
+            "GlueCrawlerRole",
+            assumed_by=iam.ServicePrincipal("glue.amazonaws.com"),
+        )
+
+        # Grant Glue crawler read access to S3 processed/ prefix
+        destination_s3.grant_read(glue_crawler_role, "processed/*")
+
+        # Add policy for Glue crawler to read from S3
+        glue_crawler_role.add_to_policy(
+            iam.PolicyStatement(
+                actions=["s3:GetObject", "s3:ListBucket"],
+                resources=[destination_s3.bucket_arn, f"{destination_s3.bucket_arn}/*"],
+            )
+        )
+
+        # Add policy for Glue crawler to write logs
+        glue_crawler_role.add_to_policy(
+            iam.PolicyStatement(
+                actions=[
+                    "logs:CreateLogGroup",
+                    "logs:CreateLogStream",
+                    "logs:PutLogEvents",
+                ],
+                resources=["arn:aws:logs:*:*:*"],
+            )
+        )
+
+        # Add policy for Glue crawler to access Glue database and tables
+        glue_crawler_role.add_to_policy(
+            iam.PolicyStatement(
+                actions=[
+                    "glue:GetDatabase",
+                    "glue:GetTable",
+                    "glue:CreateTable",
+                    "glue:UpdateTable",
+                    "glue:CreatePartition",
+                    "glue:UpdatePartition",
+                    "glue:BatchCreatePartition",
+                    "glue:BatchGetPartition",
+                ],
+                resources=[
+                    f"arn:aws:glue:{self.region}:{self.account}:catalog",
+                    f"arn:aws:glue:{self.region}:{self.account}:database/analytics_db",
+                    f"arn:aws:glue:{self.region}:{self.account}:table/analytics_db/*",
+                ],
+            )
+        )
+
+        # Create Glue Crawler
+        glue.CfnCrawler(
+            self,
+            "AnalyticsEventsCrawler",
+            name="analytics-events-crawler",
+            role=glue_crawler_role.role_arn,
+            database_name="analytics_db",  # Use string directly instead of glue_database.database_name
+            schedule=glue.CfnCrawler.ScheduleProperty(
+                schedule_expression="cron(0 0 ? * MON *)"  # Every Monday at midnight UTC
+            ),
+            targets=glue.CfnCrawler.TargetsProperty(
+                s3_targets=[
+                    glue.CfnCrawler.S3TargetProperty(
+                        path=f"s3://{destination_s3.bucket_name}/processed/",
+                        exclusions=["**/*.gz"],  # Exclude gzip files
+                    )
+                ]
+            ),
+            table_prefix="events_",
+            description="Crawler to discover and catalog analytics events schema",
+            schema_change_policy=glue.CfnCrawler.SchemaChangePolicyProperty(
+                update_behavior="UPDATE_IN_DATABASE", delete_behavior="LOG"
+            ),
+        )
+
         # Create API endpoint
         api = apigateway.RestApi(
             self,
@@ -185,3 +272,14 @@ class ApiStack(Stack):
             value=access_logs_bucket.bucket_name,
             description="S3 bucket for access logs audit trail",
         )
+
+        cdk.CfnOutput(
+            self,
+            "GlueDatabaseName",
+            value="analytics_db",
+            description="Glue database for analytics data",
+        )
+
+        # Store for cross-stack references
+        self.data_lake_bucket_name = destination_s3.bucket_name
+        self.glue_database_name = "analytics_db"

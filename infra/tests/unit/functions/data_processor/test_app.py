@@ -30,7 +30,7 @@ def mock_s3_compressed():
 
 
 @pytest.mark.parametrize(
-    "event,expected_event_type,expected_properties",
+    "event,expected_event_type,expected_prop_fields",
     [
         (
             {
@@ -42,7 +42,7 @@ def mock_s3_compressed():
                 "client_type": "web",
             },
             "page_view",
-            {"page": "/home"},
+            {"prop_page": "/home"},
         ),
         (
             {
@@ -57,8 +57,8 @@ def mock_s3_compressed():
         ),
     ],
 )
-def test_transform_event(event, expected_event_type, expected_properties):
-    """Test event transformation with various event structures."""
+def test_transform_event(event, expected_event_type, expected_prop_fields):
+    """Test event transformation with flattened properties."""
     result = transform_event(event)
 
     assert result["user_id"] == "user123"
@@ -66,7 +66,13 @@ def test_transform_event(event, expected_event_type, expected_properties):
     assert result["timestamp"] == "2026-01-15T10:30:00Z"
     assert "processed_at" in result
     assert result["processing_version"] == "1.0"
-    assert result["properties"] == expected_properties
+    
+    # Check flattened properties
+    for prop_key, prop_value in expected_prop_fields.items():
+        assert result[prop_key] == prop_value
+    
+    # Ensure no nested properties field exists
+    assert "properties" not in result
 
 
 def test_parse_s3_event():
