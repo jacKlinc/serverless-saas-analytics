@@ -169,12 +169,6 @@ uv run cdk destroy
 
 ## Environment Configuration
 
-**File**: `.env` (optional)
-
-```bash
-AWS_REGION=eu-west-2
-CDK_STACK_NAME=ApiStack
-```
 
 ## Monitoring
 
