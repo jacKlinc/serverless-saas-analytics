@@ -222,7 +222,7 @@ class ApiStack(Stack):
             role=glue_crawler_role.role_arn,
             database_name="analytics_db",  # Use string directly instead of glue_database.database_name
             schedule=glue.CfnCrawler.ScheduleProperty(
-                schedule_expression="cron(0 */6 * * ? *)"  # Every 6 hours
+                schedule_expression="cron(0 0 ? * MON *)"  # Every Monday at midnight UTC
             ),
             targets=glue.CfnCrawler.TargetsProperty(
                 s3_targets=[
