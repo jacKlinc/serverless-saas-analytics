@@ -12,14 +12,19 @@ class StorageStack(Stack):
     # pylint: disable=too-few-public-methods
     """Stack for storage infrastructure: S3 buckets, Glue Database and Crawler."""
 
-    def __init__(self, scope: Construct, construct_id: str, **kwargs) -> None:
+    def __init__(
+        self, scope: Construct, construct_id: str, environment: str, **kwargs
+    ) -> None:
         super().__init__(scope, construct_id, **kwargs)
+
+        self.environment = environment
+        env_prefix = environment.lower()
 
         # Create access logging bucket
         self.access_logs_bucket = s3.Bucket(
             self,
             "AnalyticsAccessLogsBucket",
-            bucket_name=f"{self.stack_name.lower()}-access-logs",
+            bucket_name=f"{env_prefix}-{self.stack_name.lower()}-access-logs",
             removal_policy=cdk.RemovalPolicy.DESTROY,
             auto_delete_objects=True,
             block_public_access=s3.BlockPublicAccess.BLOCK_ALL,
@@ -29,7 +34,7 @@ class StorageStack(Stack):
         self.data_lake_bucket = s3.Bucket(
             self,
             "AnalyticsDataLake",
-            bucket_name=f"{self.stack_name.lower()}-analytics-data-lake",
+            bucket_name=f"{env_prefix}-{self.stack_name.lower()}-analytics-data-lake",
             removal_policy=cdk.RemovalPolicy.DESTROY,
             auto_delete_objects=True,
             encryption=s3.BucketEncryption.S3_MANAGED,
@@ -69,7 +74,8 @@ class StorageStack(Stack):
             "AnalyticsDatabase",
             catalog_id=self.account,
             database_input=glue.CfnDatabase.DatabaseInputProperty(
-                name="analytics_db", description="Database for analytics events"
+                name=f"{env_prefix}_analytics_db",
+                description=f"Database for analytics events ({environment})",
             ),
         )
 
@@ -121,8 +127,8 @@ class StorageStack(Stack):
                 ],
                 resources=[
                     f"arn:aws:glue:{self.region}:{self.account}:catalog",
-                    f"arn:aws:glue:{self.region}:{self.account}:database/analytics_db",
-                    f"arn:aws:glue:{self.region}:{self.account}:table/analytics_db/*",
+                    f"arn:aws:glue:{self.region}:{self.account}:database/{env_prefix}_analytics_db",
+                    f"arn:aws:glue:{self.region}:{self.account}:table/{env_prefix}_analytics_db/*",
                 ],
             )
         )
@@ -131,9 +137,9 @@ class StorageStack(Stack):
         glue.CfnCrawler(
             self,
             "AnalyticsEventsCrawler",
-            name="analytics-events-crawler",
+            name=f"{env_prefix}-analytics-events-crawler",
             role=glue_crawler_role.role_arn,
-            database_name="analytics_db",
+            database_name=f"{env_prefix}_analytics_db",
             schedule=glue.CfnCrawler.ScheduleProperty(
                 schedule_expression="cron(0 0 ? * MON *)"  # Every Monday at midnight UTC
             ),
@@ -170,9 +176,9 @@ class StorageStack(Stack):
         cdk.CfnOutput(
             self,
             "GlueDatabaseName",
-            value="analytics_db",
-            description="Glue database for analytics data",
+            value=f"{env_prefix}_analytics_db",
+            description=f"Glue database for analytics data ({environment})",
         )
 
         # Store for cross-stack references
-        self.glue_database_name = "analytics_db"
+        self.glue_database_name = f"{env_prefix}_analytics_db"

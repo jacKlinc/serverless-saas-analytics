@@ -18,9 +18,17 @@ class QueryStack(Stack):
     """Stack for Athena queries and analytics API."""
 
     def __init__(
-        self, scope: Construct, construct_id: str, data_lake_bucket_name: str, **kwargs
+        self,
+        scope: Construct,
+        construct_id: str,
+        data_lake_bucket_name: str,
+        environment: str,
+        **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
+
+        self.environment = environment
+        env_prefix = environment.lower()
 
         # Reference existing data lake bucket
         data_lake_bucket = s3.Bucket.from_bucket_name(
@@ -31,7 +39,7 @@ class QueryStack(Stack):
         query_results_bucket = s3.Bucket(
             self,
             "QueryResultsBucket",
-            bucket_name=f"{self.stack_name.lower()}-athena-results",
+            bucket_name=f"{env_prefix}-{self.stack_name.lower()}-athena-results",
             removal_policy=cdk.RemovalPolicy.DESTROY,
             auto_delete_objects=True,
             encryption=s3.BucketEncryption.S3_MANAGED,
@@ -53,7 +61,7 @@ class QueryStack(Stack):
             timeout=cdk.Duration.minutes(1),
             memory_size=512,
             environment={
-                "ATHENA_DATABASE": "analytics_db",
+                "ATHENA_DATABASE": f"{env_prefix}_analytics_db",
                 "ATHENA_RESULTS_BUCKET": query_results_bucket.bucket_name,
                 "DATA_LAKE_BUCKET": data_lake_bucket_name,
             },
@@ -133,8 +141,8 @@ class QueryStack(Stack):
         cdk.CfnOutput(
             self,
             "AthenaDatabase",
-            value="analytics_db",
-            description="Glue database name",
+            value=f"{env_prefix}_analytics_db",
+            description=f"Glue database name ({environment})",
         )
 
         # Store for frontend access

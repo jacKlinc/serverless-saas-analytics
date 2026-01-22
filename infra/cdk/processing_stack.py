@@ -22,9 +22,16 @@ class ProcessingStack(Stack):
         scope: Construct,
         construct_id: str,
         data_lake_bucket_name: str,
+        environment: str = "prod",
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
+
+        self.environment = environment
+        env_prefix = environment.lower()
+
+        # Tag all resources in this stack with environment
+        cdk.Tags.of(self).add("Environment", environment)
 
         # Import the data lake bucket
         data_lake_bucket = s3.Bucket.from_bucket_name(
@@ -39,9 +46,10 @@ class ProcessingStack(Stack):
             runtime=_lambda.Runtime.PYTHON_3_13,
             handler="app.lambda_handler",
             code=_lambda.Code.from_asset(data_processor_dir),
-            function_name=f"{self.stack_name}-data_processor",
+            function_name=f"{env_prefix}-{self.stack_name.lower()}-data-processor",
             timeout=cdk.Duration.minutes(5),
             memory_size=512,
+            environment={"ENVIRONMENT": environment},
         )
 
         # Grant data processor read/write access to S3

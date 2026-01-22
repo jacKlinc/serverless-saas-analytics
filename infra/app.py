@@ -10,34 +10,50 @@ from cdk.query_stack import QueryStack
 
 load_dotenv()
 
+# Get environment from env var (defaults to 'prod')
+ENVIRONMENT = getenv("ENVIRONMENT")  # 'prod' or 'staging'
+if not ENVIRONMENT:
+    raise ValueError("ENVIRONMENT variable not set in environment")
+
 cdk_env = cdk.Environment(account=getenv("AWS_ACCOUNT_ID"), region=getenv("AWS_REGION"))
 
 app = cdk.App()
 
+# Stack name prefix based on environment
+stack_prefix = ENVIRONMENT.capitalize()
+
 # Create Storage Stack (S3, Glue Database, Crawler)
-storage_stack = StorageStack(app, "StorageStack", env=cdk_env)
+storage_stack = StorageStack(
+    app, f"{stack_prefix}StorageStack", env=cdk_env, environment=ENVIRONMENT
+)
 
 # Create Ingestion Stack (API Gateway, Lambda, Firehose)
 ingestion_stack = IngestionStack(
-    app, "IngestionStack", data_lake_bucket=storage_stack.data_lake_bucket, env=cdk_env
+    app,
+    f"{stack_prefix}IngestionStack",
+    data_lake_bucket=storage_stack.data_lake_bucket,
+    env=cdk_env,
+    environment=ENVIRONMENT,
 )
 ingestion_stack.add_dependency(storage_stack)
 
 # Create Processing Stack (Data processor Lambda)
 processing_stack = ProcessingStack(
     app,
-    "ProcessingStack",
+    f"{stack_prefix}ProcessingStack",
     data_lake_bucket_name=storage_stack.data_lake_bucket.bucket_name,
     env=cdk_env,
+    environment=ENVIRONMENT,
 )
 processing_stack.add_dependency(storage_stack)
 
 # Create Query Stack (Athena, Query API)
 query_stack = QueryStack(
     app,
-    "QueryStack",
+    f"{stack_prefix}QueryStack",
     data_lake_bucket_name=storage_stack.data_lake_bucket.bucket_name,
     env=cdk_env,
+    environment=ENVIRONMENT,
 )
 query_stack.add_dependency(storage_stack)
 

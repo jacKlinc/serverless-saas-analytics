@@ -24,9 +24,16 @@ class IngestionStack(Stack):
         scope: Construct,
         construct_id: str,
         data_lake_bucket: s3.IBucket,
+        environment: str,
         **kwargs,
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
+
+        self.environment = environment
+        env_prefix = environment.lower()
+
+        # Tag all resources in this stack with environment
+        cdk.Tags.of(self).add("Environment", environment)
 
         # Create a Lambda function for event ingestion
         event_ingestion_dir = str(FUNCTIONS_DIR / "event_ingestion")
@@ -36,7 +43,8 @@ class IngestionStack(Stack):
             runtime=_lambda.Runtime.PYTHON_3_13,
             handler="app.lambda_handler",
             code=_lambda.Code.from_asset(event_ingestion_dir),
-            function_name=f"{self.stack_name}-event_ingestion",
+            function_name=f"{env_prefix}-{self.stack_name.lower()}-event-ingestion",
+            environment={"ENVIRONMENT": environment},
         )
 
         # Create an IAM role for Firehose to write to S3
@@ -60,7 +68,7 @@ class IngestionStack(Stack):
         kinesis_stream = kinesis_firehose.CfnDeliveryStream(
             self,
             "AnalyticsDataFirehose",
-            delivery_stream_name=f"{self.stack_name}-analytics-data-firehose",
+            delivery_stream_name=f"{env_prefix}-{self.stack_name.lower()}-analytics-data-firehose",
             s3_destination_configuration=kinesis_firehose.CfnDeliveryStream.S3DestinationConfigurationProperty(
                 bucket_arn=data_lake_bucket.bucket_arn,
                 role_arn=firehose_role.role_arn,
@@ -84,8 +92,8 @@ class IngestionStack(Stack):
         api = apigateway.RestApi(
             self,
             "AnalyticsApi",
-            rest_api_name=f"{self.stack_name}-analytics-api",
-            description="API for ingesting analytics events",
+            rest_api_name=f"{env_prefix}-{self.stack_name.lower()}-analytics-api",
+            description=f"API for ingesting analytics events ({environment})",
         )
 
         events_resource = api.root.add_resource("events")
@@ -98,7 +106,7 @@ class IngestionStack(Stack):
             self,
             "AnalyticsApiEndpoint",
             value=api.url,
-            description="API Gateway endpoint for event ingestion",
+            description=f"API Gateway endpoint for event ingestion ({environment})",
         )
 
         # Store for cross-stack references
