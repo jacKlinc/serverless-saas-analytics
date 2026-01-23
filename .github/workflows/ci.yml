@@ -46,6 +46,7 @@ jobs:
       - name: Install dependencies
         run: |
           pip install uv
+          cd infra
           uv sync --extra dev
 
       - name: Run unit tests
