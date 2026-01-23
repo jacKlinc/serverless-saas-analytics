@@ -3,7 +3,7 @@
   "event_type": "page_view",
   "timestamp": "2023-10-05T14:48:00.000Z",
   "properties": {
-    "page_url": "https://example.com/home",
+    "page": "https://example.com/home",
     "product_id": "12345",
     "revenue": "19.99",
     "metadata": "{\"referrer\": \"google.com\", \"campaign\": \"summer_sale\"}"

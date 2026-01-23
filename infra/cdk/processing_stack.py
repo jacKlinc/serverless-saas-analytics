@@ -9,6 +9,8 @@ from aws_cdk import (
 )
 from constructs import Construct
 
+from .lambda_utils import create_lambda_code_with_shared_modules
+
 
 FUNCTIONS_DIR = Path(__file__).parents[1] / "functions"
 
@@ -31,14 +33,13 @@ class ProcessingStack(Stack):
             self, "DataLakeBucket", bucket_name=data_lake_bucket_name
         )
 
-        # Create a Lambda function for data processing
-        data_processor_dir = str(FUNCTIONS_DIR / "data_processor")
+        # Create a Lambda function for data processing with bundled dependencies
         data_processor_function = _lambda.Function(
             self,
             "DataProcessor",
             runtime=_lambda.Runtime.PYTHON_3_13,
             handler="app.lambda_handler",
-            code=_lambda.Code.from_asset(data_processor_dir),
+            code=create_lambda_code_with_shared_modules("data_processor"),
             function_name=f"{self.stack_name}-data_processor",
             timeout=cdk.Duration.minutes(5),
             memory_size=512,

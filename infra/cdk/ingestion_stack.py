@@ -1,8 +1,7 @@
-from pathlib import Path
-
 import aws_cdk as cdk
 from aws_cdk import (
     Stack,
+    Duration,
     aws_lambda as _lambda,
     aws_s3 as s3,
     aws_iam as iam,
@@ -11,12 +10,10 @@ from aws_cdk import (
 )
 from constructs import Construct
 
-
-FUNCTIONS_DIR = Path(__file__).parents[1] / "functions"
+from .lambda_utils import create_lambda_code_with_shared_modules
 
 
 class IngestionStack(Stack):
-    # pylint: disable=too-few-public-methods
     """Stack for event ingestion: API Gateway, Lambda, and Kinesis Firehose."""
 
     def __init__(
@@ -28,15 +25,18 @@ class IngestionStack(Stack):
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        # Create a Lambda function for event ingestion
-        event_ingestion_dir = str(FUNCTIONS_DIR / "event_ingestion")
+        # Lambda with bundled dependencies - preserve infra.functions structure
         event_ingestion_function = _lambda.Function(
             self,
             "EventIngestion",
             runtime=_lambda.Runtime.PYTHON_3_13,
             handler="app.lambda_handler",
-            code=_lambda.Code.from_asset(event_ingestion_dir),
-            function_name=f"{self.stack_name}-event_ingestion",
+            code=create_lambda_code_with_shared_modules("event_ingestion"),
+            function_name=f"{self.stack_name}-event-ingestion",
+            timeout=Duration.seconds(30),
+            environment={
+                "FIREHOSE_DELIVERY_STREAM_NAME": f"{self.stack_name}-analytics-data-firehose"
+            },
         )
 
         # Create an IAM role for Firehose to write to S3
@@ -84,13 +84,82 @@ class IngestionStack(Stack):
         api = apigateway.RestApi(
             self,
             "AnalyticsApi",
-            rest_api_name=f"{self.stack_name}-analytics-api",
-            description="API for ingesting analytics events",
+            rest_api_name=f"{self.stack_name.lower()}-analytics-api",
+            description="Analytics event ingestion API",
         )
 
+        # Add request validator to API Gateway
+        validator = apigateway.RequestValidator(
+            self,
+            "RequestValidator",
+            rest_api=api,
+            validate_request_body=True,
+            validate_request_parameters=False,
+        )
+
+        # TODO: Auto-generate from UserEvent.model_json_schema() when CDK import issues resolved
+        # Hardcoded schema matching infra.functions.common.schemas.UserEvent
+        event_model = api.add_model(
+            "EventModel",
+            content_type="application/json",
+            schema=apigateway.JsonSchema(
+                schema=apigateway.JsonSchemaVersion.DRAFT4,
+                title="UserEvent",
+                type=apigateway.JsonSchemaType.OBJECT,
+                required=[
+                    "user_id",
+                    "event_type",
+                    "timestamp",
+                    "session_id",
+                    "client_type",
+                ],
+                properties={
+                    "user_id": apigateway.JsonSchema(
+                        type=apigateway.JsonSchemaType.STRING,
+                        min_length=1,
+                        max_length=100,
+                    ),
+                    "event_type": apigateway.JsonSchema(
+                        type=apigateway.JsonSchemaType.STRING,
+                        enum=[
+                            "page_view",
+                            "signup",
+                            "login",
+                            "product_view",
+                            "add_to_cart",
+                            "purchase",
+                            "feature_used",
+                            "session_start",
+                            "session_end",
+                        ],
+                    ),
+                    "timestamp": apigateway.JsonSchema(
+                        type=apigateway.JsonSchemaType.STRING,
+                        format="date-time",
+                    ),
+                    "session_id": apigateway.JsonSchema(
+                        type=apigateway.JsonSchemaType.STRING,
+                        min_length=1,
+                        max_length=200,
+                    ),
+                    "client_type": apigateway.JsonSchema(
+                        type=apigateway.JsonSchemaType.STRING,
+                        enum=["web", "mobile", "api"],
+                    ),
+                    "properties": apigateway.JsonSchema(
+                        type=apigateway.JsonSchemaType.OBJECT,
+                    ),
+                },
+            ),
+        )
+
+        # Apply to endpoint
         events_resource = api.root.add_resource("events")
         events_resource.add_method(
-            "POST", apigateway.LambdaIntegration(event_ingestion_function)
+            "POST",
+            apigateway.LambdaIntegration(event_ingestion_function),
+            request_validator=validator,
+            request_models={"application/json": event_model},
         )
 
         # CloudFormation Outputs

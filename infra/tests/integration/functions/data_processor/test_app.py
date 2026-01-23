@@ -6,7 +6,7 @@ import pytest
 @pytest.fixture
 def s3_event():
     """Create an S3 event that triggers the data processor Lambda."""
-    key = "raw/2026/01/21/21/IngestionStack-analytics-data-firehose-1-2026-01-21-21-09-12-c2b3616d-8b52-40d0-a2c6-61ed5e39dde9.gz"
+    key = "raw/2026/01/23/18/IngestionStack-analytics-data-firehose-1-2026-01-23-18-06-01-d1d52e4e-9326-4e4b-90e8-4817fe2298a0.gz"
     return {
         "Records": [
             {
