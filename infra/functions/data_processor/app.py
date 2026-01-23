@@ -3,6 +3,7 @@ import gzip
 import json
 import logging
 from typing import Any, Dict
+from datetime import datetime, timezone
 
 import boto3
 from pydantic import ValidationError
@@ -34,16 +35,26 @@ def read_raw_data(s3_client, bucket: str, key: str) -> list[dict]:
 
 
 def transform_event(raw_event: Dict[str, Any]) -> Dict[str, Any]:
-    """Transform raw event to flattened schema with validation.
+    """
+    Transform raw event to flattened schema with validation.
 
     Raises:
         ValidationError: If event doesn't match schema
     """
+
     # Validate with Pydantic
     user_event = UserEvent(**raw_event)
 
-    # Return flattened version for Athena
-    return user_event.flatten_properties()
+    # Get flattened properties (timestamp already formatted with Z)
+    flattened = user_event.flatten_properties()
+
+    # Add processing metadata
+    flattened["processed_at"] = datetime.now(timezone.utc).strftime(
+        "%Y-%m-%dT%H:%M:%SZ"
+    )
+    flattened["processing_version"] = "1.0"
+
+    return flattened
 
 
 def write_processed_data(s3_client, bucket: str, key: str, events: list[dict]) -> None:

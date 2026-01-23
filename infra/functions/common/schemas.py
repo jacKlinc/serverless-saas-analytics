@@ -4,8 +4,6 @@ from typing import Optional, Dict, Any
 
 from pydantic import BaseModel, Field, field_validator, ConfigDict
 
-# pylint: disable=too-few-public-methods
-
 
 class EventType(str, Enum):
     """Allowed event types."""
@@ -79,28 +77,21 @@ class FeatureUsedProperties(BaseProperties):
 
 
 class UserEvent(BaseModel):
-    """
-    Main event schema with strict validation.
+    """Main event schema with strict validation."""
 
-    Example:
-        {
-            "user_id": "user_12345",
-            "event_type": "page_view",
-            "timestamp": "2026-01-22T14:30:00Z",
-            "session_id": "sess_abc123",
-            "client_type": "web",
-            "properties": {
-                "page": "/dashboard",
-                "referrer": "https://google.com"
-            }
-        }
-    """
-
-    model_config = ConfigDict(str_strip_whitespace=True, use_enum_values=True)
+    model_config = ConfigDict(
+        str_strip_whitespace=True,
+        use_enum_values=True,
+        json_encoders={
+            datetime: lambda v: (
+                v.strftime("%Y-%m-%dT%H:%M:%SZ") if v.tzinfo else v.isoformat() + "Z"
+            )
+        },
+    )
 
     user_id: str = Field(..., min_length=1, max_length=100)
     event_type: EventType
-    timestamp: datetime  # Pydantic auto-parses ISO8601
+    timestamp: datetime
     session_id: str = Field(..., min_length=1, max_length=200)
     client_type: ClientType
     properties: Dict[str, Any] = Field(default_factory=dict)
@@ -145,10 +136,17 @@ class UserEvent(BaseModel):
 
     def flatten_properties(self) -> Dict[str, Any]:
         """Flatten properties for Athena compatibility."""
+        # Format timestamp with Z suffix for UTC
+        timestamp_str = (
+            self.timestamp.strftime("%Y-%m-%dT%H:%M:%SZ")
+            if self.timestamp.tzinfo
+            else self.timestamp.isoformat() + "Z"
+        )
+
         return {
             "user_id": self.user_id,
             "event_type": self.event_type,
-            "timestamp": self.timestamp.isoformat(),
+            "timestamp": timestamp_str,
             "session_id": self.session_id,
             "client_type": self.client_type,
             **{f"prop_{k}": v for k, v in self.properties.items()},
