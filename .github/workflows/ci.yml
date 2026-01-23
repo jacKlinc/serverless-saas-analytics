@@ -44,14 +44,14 @@ jobs:
           python-version: "3.13"
 
       - name: Install dependencies
+        working-directory: ./infra
         run: |
           pip install uv
-          cd infra
           uv sync --extra dev
 
       - name: Run unit tests
-        run: |
-          uv run pytest tests/unit
+        working-directory: ./infra
+        run: uv run pytest tests/unit
 
   # integration:
   #   runs-on: ubuntu-latest
