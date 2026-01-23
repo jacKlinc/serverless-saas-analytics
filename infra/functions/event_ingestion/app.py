@@ -7,8 +7,7 @@ from typing import Any, Dict
 import boto3
 from pydantic import ValidationError
 
-# TODO refactor: import from common layer
-from common.schemas import UserEvent
+from infra.functions.common.schemas import UserEvent
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -57,7 +56,10 @@ async def main(event: dict, context):
             },
         )
 
-        return {"statusCode": 200, "body": json.dumps({"message": "Event ingested successfully"})}
+        return {
+            "statusCode": 200,
+            "body": json.dumps({"message": "Event ingested successfully"}),
+        }
 
     except json.JSONDecodeError as e:
         logger.error("Invalid JSON", extra={"error": str(e)})

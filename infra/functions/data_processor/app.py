@@ -2,10 +2,12 @@ import asyncio
 import gzip
 import json
 import logging
-from datetime import datetime
-from typing import Any
+from typing import Any, Dict
 
 import boto3
+from pydantic import ValidationError
+
+from infra.functions.common.schemas import UserEvent
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)
@@ -31,25 +33,17 @@ def read_raw_data(s3_client, bucket: str, key: str) -> list[dict]:
     return [json.loads(line) for line in body.strip().split("\n") if line]
 
 
-def transform_event(event: dict) -> dict:
-    """Transform raw event to processed format with flattened properties."""
-    transformed = {
-        "user_id": event.get("user_id"),
-        "event_type": event.get("event_type"),
-        "timestamp": event.get("timestamp"),
-        "session_id": event.get("session_id"),
-        "client_type": event.get("client_type"),
-        # Add processing metadata
-        "processed_at": datetime.now().isoformat() + "Z",
-        "processing_version": "1.0",
-    }
+def transform_event(raw_event: Dict[str, Any]) -> Dict[str, Any]:
+    """Transform raw event to flattened schema with validation.
 
-    # Flatten properties to top-level fields with prop_ prefix
-    properties = event.get("properties", {})
-    for key, value in properties.items():
-        transformed[f"prop_{key}"] = value
+    Raises:
+        ValidationError: If event doesn't match schema
+    """
+    # Validate with Pydantic
+    user_event = UserEvent(**raw_event)
 
-    return transformed
+    # Return flattened version for Athena
+    return user_event.flatten_properties()
 
 
 def write_processed_data(s3_client, bucket: str, key: str, events: list[dict]) -> None:
@@ -87,10 +81,30 @@ async def main(event: dict, context: Any) -> dict:
         return {"statusCode": 204, "body": "No events to process"}
 
     # Transform events
-    processed_events = [transform_event(e) for e in raw_events]
+    processed_events = []
+    errors = []
+
+    for e in raw_events:
+        try:
+            transformed = transform_event(e)
+            processed_events.append(transformed)
+        except ValidationError as e:
+            logger.error("Invalid event %s", e.errors())
+            errors.append({"event": e, "error": str(e)})
 
     # Write processed events
     write_processed_data(s3_client, bucket, key, processed_events)
+
+    logger.info("Processed %d events, %d errors", len(processed_events), len(errors))
+
+    # Optionally write errors to errors/ prefix
+    if errors:
+        error_key = key.replace("raw/", "errors/")
+        s3_client.put_object(
+            Bucket=bucket,
+            Key=error_key,
+            Body=json.dumps(errors, indent=2).encode("utf-8"),
+        )
 
     return {
         "statusCode": 200,
@@ -99,6 +113,7 @@ async def main(event: dict, context: Any) -> dict:
                 "message": f"Processed {len(processed_events)} events",
                 "bucket": bucket,
                 "key": key,
+                "errors": len(errors),
             }
         ),
     }

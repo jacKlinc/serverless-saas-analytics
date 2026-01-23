@@ -9,16 +9,16 @@ from aws_cdk import (
     aws_iam as iam,
     aws_kinesisfirehose as kinesis_firehose,
     aws_apigateway as apigateway,
-    BundlingOptions,
 )
 from constructs import Construct
+
+from .lambda_utils import create_lambda_code_with_shared_modules
 
 
 FUNCTIONS_DIR = Path(__file__).parents[1] / "functions"
 
 
 class IngestionStack(Stack):
-    # pylint: disable=too-few-public-methods
     """Stack for event ingestion: API Gateway, Lambda, and Kinesis Firehose."""
 
     def __init__(
@@ -30,32 +30,13 @@ class IngestionStack(Stack):
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        # Lambda with bundled dependencies
+        # Lambda with bundled dependencies - preserve infra.functions structure
         event_ingestion_function = _lambda.Function(
             self,
             "EventIngestion",
             runtime=_lambda.Runtime.PYTHON_3_13,
             handler="app.lambda_handler",
-            code=_lambda.Code.from_asset(
-                str(FUNCTIONS_DIR),  # Use parent functions directory
-                bundling=BundlingOptions(
-                    image=_lambda.Runtime.PYTHON_3_13.bundling_image,
-                    command=[
-                        "bash",
-                        "-c",
-                        " && ".join(
-                            [
-                                # Install dependencies from event_ingestion/requirements.txt
-                                "pip install -r event_ingestion/requirements.txt -t /asset-output",
-                                # Copy common schemas
-                                "cp -r common /asset-output/",
-                                # Copy event_ingestion code
-                                "cp event_ingestion/app.py /asset-output/",
-                            ]
-                        ),
-                    ],
-                ),
-            ),
+            code=create_lambda_code_with_shared_modules("event_ingestion"),
             function_name=f"{self.stack_name}-event-ingestion",
             timeout=Duration.seconds(30),
             environment={
