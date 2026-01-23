@@ -7,7 +7,8 @@ from typing import Any, Dict
 import boto3
 from pydantic import ValidationError
 
-from infra.functions.common.schemas import UserEvent
+# TODO refactor: import from common layer
+from common.schemas import UserEvent
 
 logger = logging.getLogger()
 logger.setLevel(logging.INFO)

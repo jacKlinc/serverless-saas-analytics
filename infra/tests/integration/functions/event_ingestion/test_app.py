@@ -15,7 +15,7 @@ def test_app():
     client = boto3.client("lambda", region_name="eu-west-2")
     try:
         resp = client.invoke(
-            FunctionName="IngestionStack-event_ingestion",
+            FunctionName="IngestionStack-event-ingestion",
             InvocationType="RequestResponse",
             Payload=json.dumps(event).encode("utf-8"),
         )

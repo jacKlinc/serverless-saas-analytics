@@ -3,11 +3,13 @@ from pathlib import Path
 import aws_cdk as cdk
 from aws_cdk import (
     Stack,
+    Duration,
     aws_lambda as _lambda,
     aws_s3 as s3,
     aws_iam as iam,
     aws_kinesisfirehose as kinesis_firehose,
     aws_apigateway as apigateway,
+    BundlingOptions,
 )
 from constructs import Construct
 
@@ -28,15 +30,37 @@ class IngestionStack(Stack):
     ) -> None:
         super().__init__(scope, construct_id, **kwargs)
 
-        # Create a Lambda function for event ingestion
-        event_ingestion_dir = str(FUNCTIONS_DIR / "event_ingestion")
+        # Lambda with bundled dependencies
         event_ingestion_function = _lambda.Function(
             self,
             "EventIngestion",
             runtime=_lambda.Runtime.PYTHON_3_13,
             handler="app.lambda_handler",
-            code=_lambda.Code.from_asset(event_ingestion_dir),
-            function_name=f"{self.stack_name}-event_ingestion",
+            code=_lambda.Code.from_asset(
+                str(FUNCTIONS_DIR),  # Use parent functions directory
+                bundling=BundlingOptions(
+                    image=_lambda.Runtime.PYTHON_3_13.bundling_image,
+                    command=[
+                        "bash",
+                        "-c",
+                        " && ".join(
+                            [
+                                # Install dependencies from event_ingestion/requirements.txt
+                                "pip install -r event_ingestion/requirements.txt -t /asset-output",
+                                # Copy common schemas
+                                "cp -r common /asset-output/",
+                                # Copy event_ingestion code
+                                "cp event_ingestion/app.py /asset-output/",
+                            ]
+                        ),
+                    ],
+                ),
+            ),
+            function_name=f"{self.stack_name}-event-ingestion",
+            timeout=Duration.seconds(30),
+            environment={
+                "FIREHOSE_DELIVERY_STREAM_NAME": f"{self.stack_name}-analytics-data-firehose"
+            },
         )
 
         # Create an IAM role for Firehose to write to S3
