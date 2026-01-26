@@ -1,13 +1,23 @@
 import json
+import sys
 from datetime import datetime, timedelta
 import random
 from pathlib import Path
+from typing import List
+
+
+# Ensure we can import from parent package
+if __name__ == "__main__":
+    # Add parent directory (infra/) to path when run as script
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from functions.common.schemas import UserEvent, EventType
 
 # Configuration
 NUM_USERS = 2
 NUM_DAYS = 5
-OUTPUT_FILE = "data/demo_events.json"
-S3_BUCKET = "apistack-analytics-data-lake"  # Set to None to skip S3 upload
+OUTPUT_FILE = "../data/demo_events.json"
+S3_BUCKET = "storagestack-analytics-data-lake"  # Set to None to skip S3 upload
 # S3_BUCKET = None
 
 # Event types with realistic distributions
@@ -109,7 +119,7 @@ def generate_user_sessions(num_users=100, days=30):
     return sorted(events, key=lambda e: e["timestamp"])
 
 
-def generate_properties(event_type):
+def generate_properties(event_type: str) -> dict:
     """Generate realistic properties for each event type."""
     base_props = {
         "user_agent": random.choice(
@@ -122,105 +132,72 @@ def generate_properties(event_type):
         "ip_address": f"{random.randint(1, 255)}.{random.randint(1, 255)}.{random.randint(1, 255)}.{random.randint(1, 255)}",
     }
 
-    if event_type == "page_view":
-        base_props.update(
-            {
-                "page_url": random.choice(PAGES),
-                "referrer": random.choice(["/", "/products", "https://google.com"]),
-                "duration_seconds": random.randint(10, 300),
-            }
-        )
+    # Map EventType to property generators
+    property_generators = {
+        EventType.PAGE_VIEW: lambda: {
+            "page": random.choice(PAGES),
+            "referrer": random.choice(["/", "/products", "https://google.com"]),
+            "duration_seconds": random.randint(10, 300),
+        },
+        EventType.PRODUCT_VIEW: lambda: {
+            "product_id": random.choice(PRODUCTS),
+            "product_name": f"Product {random.choice(['A', 'B', 'C'])}",
+            "price": round(random.uniform(10, 500), 2),
+        },
+        EventType.ADD_TO_CART: lambda: {
+            "product_id": random.choice(PRODUCTS),
+            "quantity": random.randint(1, 5),
+            "price": round(random.uniform(10, 500), 2),
+        },
+        EventType.PURCHASE: lambda: {
+            "revenue": round(random.uniform(20, 1000), 2),
+            "items": random.randint(1, 3),
+            "payment_method": random.choice(["credit_card", "paypal", "stripe"]),
+        },
+        EventType.SIGNUP: lambda: {
+            "plan_type": random.choice(["free", "starter", "pro", "enterprise"]),
+            "referral_source": random.choice(["organic", "paid", "referral", "direct"]),
+        },
+        EventType.FEATURE_USED: lambda: {
+            "feature_name": random.choice(
+                [
+                    "export_data",
+                    "create_report",
+                    "invite_team",
+                    "schedule_task",
+                    "api_integration",
+                ]
+            ),
+        },
+    }
 
-    elif event_type == "product_view":
-        base_props.update(
-            {
-                "product_id": random.choice(PRODUCTS),
-                "product_name": f"Product {random.choice(['A', 'B', 'C'])}",
-                "price": round(random.uniform(10, 500), 2),
-            }
-        )
-
-    elif event_type == "add_to_cart":
-        base_props.update(
-            {
-                "product_id": random.choice(PRODUCTS),
-                "quantity": random.randint(1, 5),
-                "price": round(random.uniform(10, 500), 2),
-            }
-        )
-
-    elif event_type == "purchase":
-        num_items = random.randint(1, 3)
-        base_props.update(
-            {
-                "revenue": round(random.uniform(20, 1000), 2),
-                "items": num_items,
-                "payment_method": random.choice(["credit_card", "paypal", "stripe"]),
-            }
-        )
-
-    elif event_type == "signup":
-        base_props.update(
-            {
-                "plan_type": random.choice(["free", "starter", "pro", "enterprise"]),
-                "referral_source": random.choice(
-                    ["organic", "paid", "referral", "direct"]
-                ),
-            }
-        )
-
-    elif event_type == "feature_used":
-        base_props.update(
-            {
-                "feature_name": random.choice(
-                    [
-                        "export_data",
-                        "create_report",
-                        "invite_team",
-                        "schedule_task",
-                        "api_integration",
-                    ]
-                ),
-            }
-        )
+    # Get event-specific properties
+    event_type_enum = (
+        EventType(event_type) if isinstance(event_type, str) else event_type
+    )
+    if event_type_enum in property_generators:
+        base_props.update(property_generators[event_type_enum]())
 
     return base_props
 
 
-def flatten_event(event):
-    """Flatten an event by moving properties to top-level fields with prop_ prefix."""
-    flattened_event = {
-        "user_id": event["user_id"],
-        "event_type": event["event_type"],
-        "timestamp": event["timestamp"],
-        "session_id": event["session_id"],
-        "client_type": event["client_type"],
-    }
-    
-    # Add all properties as top-level fields with prop_ prefix
-    for key, value in event["properties"].items():
-        flattened_event[f"prop_{key}"] = value
-    
-    return flattened_event
-
-
-def write_to_json(events, output_path="demo_events.json"):
-    """Write all events to a JSON file as an array with flattened properties."""
+def write_to_json(events: List[UserEvent], output_path="demo_events.json"):
+    """Write all validated events to a JSON file as an array with flattened properties."""
     output_path = Path(output_path)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    # Flatten properties to top level
-    flattened_events = [flatten_event(event) for event in events]
+    # Flatten properties to top level using Pydantic's method
+    flattened_events = [event.flatten_properties() for event in events]
 
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(flattened_events, f, indent=2)
 
-    print(f"✓ Wrote {len(events):,} events to {output_path}")
+    print(f"✓ Wrote {len(events):,} valid events to {output_path}")
     return output_path
 
 
-def write_to_s3_partitioned(events, bucket_name):
-    """Write events directly to S3 as partitioned NDJSON with flattened properties."""
+def write_to_s3_partitioned(events: List[UserEvent], bucket_name: str):
+    """Write validated events directly to S3 as partitioned NDJSON with flattened properties."""
     import boto3
 
     s3 = boto3.client("s3")
@@ -228,10 +205,9 @@ def write_to_s3_partitioned(events, bucket_name):
     # Group by partition
     events_by_partition = {}
     for event in events:
-        # Flatten properties to top level
-        flattened_event = flatten_event(event)
+        flattened_event = event.flatten_properties()
 
-        dt = datetime.fromisoformat(event["timestamp"].replace("Z", ""))
+        dt = datetime.fromisoformat(flattened_event["timestamp"].replace("Z", ""))
         partition = f"processed/{dt.year}/{dt.month:02d}/{dt.day:02d}/{dt.hour:02d}"
 
         if partition not in events_by_partition:
@@ -259,18 +235,20 @@ def write_to_s3_partitioned(events, bucket_name):
 
 if __name__ == "__main__":
     print(f"Generating events for {NUM_USERS} users over {NUM_DAYS} days...")
-    events = generate_user_sessions(num_users=NUM_USERS, days=NUM_DAYS)
-    print(f"✓ Generated {len(events):,} events\n")
+    raw_events = generate_user_sessions(num_users=NUM_USERS, days=NUM_DAYS)
+    print(f"✓ Generated {len(raw_events):,} events\n")
+
+    # Validate all events before writing
+    print("Validating events against schema...")
+    valid_events = [UserEvent(**event) for event in raw_events]
 
     # Write to JSON file for local use
     print(f"Writing to {OUTPUT_FILE}...")
-    write_to_json(events, OUTPUT_FILE)
+    write_to_json(valid_events, OUTPUT_FILE)
 
     # Upload directly to S3 with flattened properties
     if S3_BUCKET:
         print(f"\nUploading to S3 bucket: {S3_BUCKET}...")
-        write_to_s3_partitioned(events, S3_BUCKET)
-        print("\n✓ Done! Run Glue crawler to catalog the data:")
-        print("  aws glue start-crawler --name analytics-events-crawler")
+        write_to_s3_partitioned(valid_events, S3_BUCKET)
     else:
         print("\n✓ Done! JSON file saved locally.")
