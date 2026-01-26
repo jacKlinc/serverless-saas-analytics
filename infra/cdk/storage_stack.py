@@ -1,10 +1,5 @@
 import aws_cdk as cdk
-from aws_cdk import (
-    Stack,
-    aws_s3 as s3,
-    aws_iam as iam,
-    aws_glue as glue,
-)
+from aws_cdk import Stack, aws_s3 as s3, aws_iam as iam, aws_glue as glue
 from constructs import Construct
 
 
@@ -64,7 +59,7 @@ class StorageStack(Stack):
         cdk.Tags.of(self.data_lake_bucket).add("purpose", "analytics-data-lake")
 
         # Create Glue Database
-        glue.CfnDatabase(
+        analytics_database = glue.CfnDatabase(
             self,
             "AnalyticsDatabase",
             catalog_id=self.account,
@@ -78,46 +73,33 @@ class StorageStack(Stack):
             self,
             "GlueCrawlerRole",
             assumed_by=iam.ServicePrincipal("glue.amazonaws.com"),
+            managed_policies=[
+                iam.ManagedPolicy.from_aws_managed_policy_name(
+                    "service-role/AWSGlueServiceRole"
+                )
+            ],
         )
 
         # Grant Glue crawler read access to S3 processed/ prefix
         self.data_lake_bucket.grant_read(glue_crawler_role, "processed/*")
 
-        # Add policy for Glue crawler to read from S3
-        glue_crawler_role.add_to_policy(
-            iam.PolicyStatement(
-                actions=["s3:GetObject", "s3:ListBucket"],
-                resources=[
-                    self.data_lake_bucket.bucket_arn,
-                    f"{self.data_lake_bucket.bucket_arn}/*",
-                ],
-            )
-        )
-
-        # Add policy for Glue crawler to write logs
-        glue_crawler_role.add_to_policy(
-            iam.PolicyStatement(
-                actions=[
-                    "logs:CreateLogGroup",
-                    "logs:CreateLogStream",
-                    "logs:PutLogEvents",
-                ],
-                resources=["arn:aws:logs:*:*:*"],
-            )
-        )
-
-        # Add policy for Glue crawler to access Glue database and tables
+        # Add comprehensive Glue permissions for catalog operations
         glue_crawler_role.add_to_policy(
             iam.PolicyStatement(
                 actions=[
                     "glue:GetDatabase",
                     "glue:GetTable",
+                    "glue:GetTables",
                     "glue:CreateTable",
                     "glue:UpdateTable",
+                    "glue:DeleteTable",
+                    "glue:GetPartition",
+                    "glue:GetPartitions",
                     "glue:CreatePartition",
                     "glue:UpdatePartition",
                     "glue:BatchCreatePartition",
                     "glue:BatchGetPartition",
+                    "glue:BatchDeletePartition",
                 ],
                 resources=[
                     f"arn:aws:glue:{self.region}:{self.account}:catalog",
@@ -127,8 +109,96 @@ class StorageStack(Stack):
             )
         )
 
-        # Create Glue Crawler
-        glue.CfnCrawler(
+        # Define table schema (TODO: auto-generate from UserEvent schema)
+        events_table_schema = {
+            # Core event fields
+            "user_id": "string",
+            "event_type": "string",
+            "timestamp": "string",
+            "session_id": "string",
+            "client_type": "string",
+            "processed_at": "string",
+            "processing_version": "string",
+            # Flattened properties (common)
+            "prop_user_agent": "string",
+            "prop_ip_address": "string",
+            # Page view properties
+            "prop_page": "string",
+            "prop_referrer": "string",
+            "prop_duration_seconds": "int",
+            # Product properties
+            "prop_product_id": "string",
+            "prop_product_name": "string",
+            "prop_price": "double",
+            "prop_quantity": "int",
+            # Purchase properties
+            "prop_revenue": "double",
+            "prop_items": "int",
+            "prop_payment_method": "string",
+            # Feature properties
+            "prop_feature_name": "string",
+            # Signup properties
+            "prop_plan_type": "string",
+            "prop_referral_source": "string",
+        }
+
+        # Manually create Glue table with partition projection
+        events_table = glue.CfnTable(
+            self,
+            "AnalyticsEventsTable",
+            catalog_id=self.account,
+            database_name="analytics_db",
+            table_input=glue.CfnTable.TableInputProperty(
+                name="events",
+                description="Analytics events with automatic partition discovery",
+                table_type="EXTERNAL_TABLE",
+                parameters={
+                    "classification": "json",
+                    "typeOfData": "file",
+                    # Enable partition projection for automatic partition discovery
+                    "projection.enabled": "true",
+                    "projection.year.type": "integer",
+                    "projection.year.range": "2024,2030",
+                    "projection.month.type": "integer",
+                    "projection.month.range": "1,12",
+                    "projection.month.digits": "2",
+                    "projection.day.type": "integer",
+                    "projection.day.range": "1,31",
+                    "projection.day.digits": "2",
+                    "projection.hour.type": "integer",
+                    "projection.hour.range": "0,23",
+                    "projection.hour.digits": "2",
+                    "storage.location.template": f"s3://{self.data_lake_bucket.bucket_name}/processed/${{year}}/${{month}}/${{day}}/${{hour}}",
+                },
+                partition_keys=[
+                    glue.CfnTable.ColumnProperty(name=key, type="int")
+                    for key in ["year", "month", "day", "hour"]
+                ],
+                storage_descriptor=glue.CfnTable.StorageDescriptorProperty(
+                    columns=[
+                        glue.CfnTable.ColumnProperty(name=name, type=col_type)
+                        for name, col_type in events_table_schema.items()
+                    ],
+                    location=f"s3://{self.data_lake_bucket.bucket_name}/processed/",
+                    input_format="org.apache.hadoop.mapred.TextInputFormat",
+                    output_format="org.apache.hadoop.hive.ql.io.HiveIgnoreKeyTextOutputFormat",
+                    compressed=False,
+                    serde_info=glue.CfnTable.SerdeInfoProperty(
+                        serialization_library="org.openx.data.jsonserde.JsonSerDe",
+                        parameters={
+                            "serialization.format": "1",
+                            "ignore.malformed.json": "true",
+                        },
+                    ),
+                ),
+            ),
+        )
+
+        # Explicit dependency: table must be created after database
+        events_table.add_dependency(analytics_database)
+
+        # Create crawler to update schema (targets existing table only)
+        crawler = glue.CfnCrawler(
             self,
             "AnalyticsEventsCrawler",
             name="analytics-events-crawler",
@@ -138,19 +208,21 @@ class StorageStack(Stack):
                 schedule_expression="cron(0 0 ? * MON *)"  # Every Monday at midnight UTC
             ),
             targets=glue.CfnCrawler.TargetsProperty(
-                s3_targets=[
-                    glue.CfnCrawler.S3TargetProperty(
-                        path=f"s3://{self.data_lake_bucket.bucket_name}/processed/",
-                        exclusions=["**/*.gz"],  # Exclude gzip files
+                catalog_targets=[
+                    glue.CfnCrawler.CatalogTargetProperty(
+                        database_name="analytics_db",
+                        tables=["events"],  # Only update existing events table
                     )
                 ]
             ),
-            table_prefix="events_",
-            description="Crawler to discover and catalog analytics events schema",
+            description="Updates schema for events table (does not create new tables)",
             schema_change_policy=glue.CfnCrawler.SchemaChangePolicyProperty(
                 update_behavior="UPDATE_IN_DATABASE", delete_behavior="LOG"
             ),
         )
+
+        # Crawler depends on table existing
+        crawler.add_dependency(events_table)
 
         # CloudFormation Outputs
         cdk.CfnOutput(
@@ -172,6 +244,13 @@ class StorageStack(Stack):
             "GlueDatabaseName",
             value="analytics_db",
             description="Glue database for analytics data",
+        )
+
+        cdk.CfnOutput(
+            self,
+            "GlueTableName",
+            value="events",
+            description="Glue table for analytics events with partition projection",
         )
 
         # Store for cross-stack references
