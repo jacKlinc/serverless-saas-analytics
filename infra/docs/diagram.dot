@@ -1,0 +1,346 @@
+digraph "Diagram" {
+  splines = "ortho";
+  pad = 1;
+  nodesep = 0.6;
+  ranksep = 0.75;
+  fontname = "Sans-Serif";
+  fontsize = 15;
+  dpi = 200;
+  rankdir = "BT";
+  compound = true;
+  fontcolor = "#222222";
+  edge [
+    color = "#D5871488";
+    penwidth = 2;
+    arrowhead = "dot";
+    arrowtail = "dot";
+  ];
+  node [
+    shape = "box";
+    style = "rounded";
+    fixedsize = true;
+    width = 1.7;
+    height = 1.7;
+    labelloc = "c";
+    imagescale = true;
+    fontname = "Sans-Serif";
+    fontsize = 8;
+    margin = 8;
+  ];
+  subgraph "App" {
+    subgraph "cluster-SubGraph.App" {
+      graph [
+        label = "App";
+        labelloc = "b";
+        labeljust = "l";
+        margin = 10;
+        fontsize = 16;
+        penwidth = 2;
+        pencolor = "#888888";
+        style = "filled,rounded";
+        fillcolor = "#f3f3f3";
+      ];
+      subgraph "cluster-SubGraph.StorageStack" {
+        graph [
+          label = "StorageStack";
+          labelloc = "b";
+          labeljust = "l";
+          margin = 10;
+          fontsize = 16;
+          penwidth = 2;
+          pencolor = "#888888";
+          style = "filled,rounded";
+          fillcolor = "#e4e4e4";
+        ];
+        "StorageStack/AnalyticsAccessLogsBucket" [
+          label = "\nAnalyticsAccessLogsBu";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Storage/64/Arch_Amazon-S3-Standard_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 2;
+          height = 2.4819999999999998;
+        ];
+        "StorageStack/AnalyticsDataLake" [
+          label = " AnalyticsDataLake";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Storage/64/Arch_Amazon-S3-Standard_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 2;
+          height = 2.266;
+        ];
+        "StorageStack/AnalyticsDatabase" [
+          label = " GLUE DATABASE\nAnalyticsDatabase";
+          fontsize = 12;
+        ];
+        "StorageStack/GlueCrawlerRole" [
+          label = " GlueCrawlerRole";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Security-Identity-Compliance/64/Arch_AWS-Identity-and-Access-Management_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 1.2;
+          height = 1.466;
+        ];
+        "StorageStack/AnalyticsEventsTable" [
+          label = " GLUE TABLE\nAnalyticsEventsTable";
+          fontsize = 12;
+        ];
+        "StorageStack/AnalyticsEventsCrawler" [
+          label = " GLUE CRAWLER";
+          fontsize = 12;
+        ];
+      }
+      subgraph "cluster-SubGraph.IngestionStack" {
+        graph [
+          label = "IngestionStack";
+          labelloc = "b";
+          labeljust = "l";
+          margin = 10;
+          fontsize = 16;
+          penwidth = 2;
+          pencolor = "#888888";
+          style = "filled,rounded";
+          fillcolor = "#e4e4e4";
+        ];
+        "IngestionStack/EventIngestion" [
+          label = " EventIngestion";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Compute/64/Arch_AWS-Lambda_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 2;
+          height = 2.266;
+        ];
+        "IngestionStack/FirehoseRole" [
+          label = " FirehoseRole";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Security-Identity-Compliance/64/Arch_AWS-Identity-and-Access-Management_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 1.2;
+          height = 1.466;
+        ];
+        "IngestionStack/AnalyticsDataFirehose" [
+          label = " KINESISFIREHOSE\nDELIVERYSTREAM\nAnalyticsDataFirehose";
+          fontsize = 12;
+        ];
+        "IngestionStack/AnalyticsApi" [
+          label = " AnalyticsApi";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Networking-Content/64/Arch_Amazon-API-Gateway_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 1.2;
+          height = 1.466;
+        ];
+        "IngestionStack/RequestValidator" [
+          label = " RequestValidator";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Networking-Content/64/Arch_Amazon-API-Gateway_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 1.2;
+          height = 1.466;
+        ];
+      }
+      subgraph "cluster-SubGraph.ProcessingStack" {
+        graph [
+          label = "ProcessingStack";
+          labelloc = "b";
+          labeljust = "l";
+          margin = 10;
+          fontsize = 16;
+          penwidth = 2;
+          pencolor = "#888888";
+          style = "filled,rounded";
+          fillcolor = "#e4e4e4";
+        ];
+        "ProcessingStack/DataProcessor" [
+          label = " DataProcessor";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Compute/64/Arch_AWS-Lambda_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 2;
+          height = 2.266;
+        ];
+        "ProcessingStack/DataLakeBucket/AllowBucketNotificationsToProcessingStackDataProcessorAC50BB81" [
+          label = " Lambda Permission";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Compute/64/Arch_AWS-Lambda_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 1.2;
+          height = 1.466;
+        ];
+        "ProcessingStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role" [
+          label = " Role";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Security-Identity-Compliance/64/Arch_AWS-Identity-and-Access-Management_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 1.2;
+          height = 1.466;
+        ];
+      }
+      subgraph "cluster-SubGraph.QueryStack" {
+        graph [
+          label = "QueryStack";
+          labelloc = "b";
+          labeljust = "l";
+          margin = 10;
+          fontsize = 16;
+          penwidth = 2;
+          pencolor = "#888888";
+          style = "filled,rounded";
+          fillcolor = "#e4e4e4";
+        ];
+        "QueryStack/QueryResultsBucket" [
+          label = " QueryResultsBucket";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Storage/64/Arch_Amazon-S3-Standard_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 2;
+          height = 2.266;
+        ];
+        "QueryStack/QueryApi" [
+          label = " QueryApi";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Compute/64/Arch_AWS-Lambda_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 2;
+          height = 2.266;
+        ];
+        "QueryStack/QueryRestApi" [
+          label = " QueryRestApi";
+          fontsize = 12;
+          image = "/home/jack/.nvm/versions/node/v20.12.1/lib/node_modules/cdk-dia/icons/aws/Service/Arch_Networking-Content/64/Arch_Amazon-API-Gateway_64@5x.png";
+          imagescale = "true";
+          imagepos = "tc";
+          penwidth = 0;
+          shape = "node";
+          fixedsize = "true";
+          labelloc = "b";
+          width = 1.2;
+          height = 1.466;
+        ];
+        "QueryStack/MetabaseWorkgroup" [
+          label = " ATHENA WORKGROUP\nMetabaseWorkgroup";
+          fontsize = 12;
+        ];
+      }
+    }
+  }
+  "StorageStack/AnalyticsAccessLogsBucket" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "StorageStack/AnalyticsDataLake" -> "StorageStack/AnalyticsAccessLogsBucket" [
+    dir = "both";
+  ];
+  "StorageStack/GlueCrawlerRole" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "StorageStack/AnalyticsEventsTable" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "StorageStack/AnalyticsEventsCrawler" -> "StorageStack/GlueCrawlerRole" [
+    dir = "both";
+  ];
+  "IngestionStack/EventIngestion" -> "IngestionStack/AnalyticsDataFirehose" [
+    dir = "both";
+  ];
+  "IngestionStack/FirehoseRole" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "IngestionStack/AnalyticsDataFirehose" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "IngestionStack/AnalyticsDataFirehose" -> "IngestionStack/FirehoseRole" [
+    dir = "both";
+  ];
+  "IngestionStack/AnalyticsApi" -> "IngestionStack/EventIngestion" [
+    dir = "both";
+  ];
+  "IngestionStack/AnalyticsApi" -> "IngestionStack/RequestValidator" [
+    dir = "both";
+  ];
+  "IngestionStack/RequestValidator" -> "IngestionStack/AnalyticsApi" [
+    dir = "both";
+  ];
+  "ProcessingStack/DataProcessor" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "ProcessingStack/DataLakeBucket/AllowBucketNotificationsToProcessingStackDataProcessorAC50BB81" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "ProcessingStack/DataLakeBucket/AllowBucketNotificationsToProcessingStackDataProcessorAC50BB81" -> "ProcessingStack/DataProcessor" [
+    dir = "both";
+  ];
+  "ProcessingStack/BucketNotificationsHandler050a0587b7544547bf325f094a3db834/Role" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "QueryStack/QueryApi" -> "StorageStack/AnalyticsDataLake" [
+    dir = "both";
+  ];
+  "QueryStack/QueryApi" -> "QueryStack/QueryResultsBucket" [
+    dir = "both";
+  ];
+  "QueryStack/QueryRestApi" -> "QueryStack/QueryApi" [
+    dir = "both";
+  ];
+  "QueryStack/MetabaseWorkgroup" -> "QueryStack/QueryResultsBucket" [
+    dir = "both";
+  ];
+}
