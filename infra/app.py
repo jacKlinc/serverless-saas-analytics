@@ -7,6 +7,7 @@ from cdk.storage_stack import StorageStack
 from cdk.ingestion_stack import IngestionStack
 from cdk.processing_stack import ProcessingStack
 from cdk.query_stack import QueryStack
+from cdk.doc_stack import DocStack
 
 load_dotenv()
 
@@ -40,5 +41,7 @@ query_stack = QueryStack(
     env=cdk_env,
 )
 query_stack.add_dependency(storage_stack)
+
+doc_stack = DocStack(app, "DocStack")
 
 app.synth()
