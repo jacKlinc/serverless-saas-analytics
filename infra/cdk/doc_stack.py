@@ -69,3 +69,5 @@ class DocStack(Stack):
         # Bind Lambda to SQS Queue
         event_source = lambda_events.SqsEventSource(upload_queue)
         document_parser_lambda.add_event_source(event_source)
+
+        s3_bucket.grant_read(document_parser_lambda)
