@@ -7,6 +7,10 @@ and Athena.
 
 See [docs/spec.md](docs/spec.md) for the full technical specification and roadmap.
 
+
+[![Medium](https://img.shields.io/badge/medium-%2312100E.svg?&style=for-the-badge&logo=medium&logoColor=white&link=https://medium.com/@jack-harding/real-time-event-analytics-lessons-from-building-a-production-ready-aws-pipeline-f3811c3a93c6)](https://medium.com/@jack-harding/real-time-event-analytics-lessons-from-building-a-production-ready-aws-pipeline-f3811c3a93c6)
+
+
 ## Project Structure
 This is a monorepo managed with `uv` workspaces.
 
